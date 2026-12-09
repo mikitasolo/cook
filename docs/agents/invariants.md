@@ -10,5 +10,6 @@ Correctness and privacy rules that cut across every area. Never regress them; a 
 
 ## Privacy
 
-- **Never expose a user's email** to another user: not in an API answer, a page, an error or a log. People are named by their display name.
+- **Never expose a user's email** to another user: not in an API answer, a page, an error or a log. People are named by their display name (set on `/welcome` at first sign-in, `lib/displayName.ts`).
+- **The session carries id, name and image only** (`sessionPayload`, `lib/sessionPayload.ts`): built fresh from the user row, never spread from the session row (which holds the token) and never with the email. `test/unit/sessionPayload.test.ts` and the sign-in E2E pin it.
 - **Logs carry no personal data** (emails, names, tokens, recipe content).

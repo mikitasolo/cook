@@ -26,12 +26,22 @@ export default defineConfig({
       // Playwright instead.
       include: ['app/api/**/*.ts', 'components/**/*.tsx', 'lib/**/*.ts', 'db/**/*.ts'],
       // db/local.ts only opens the on-disk dev database; tests use test/db.ts.
-      exclude: ['**/*.d.ts', 'test/**', 'db/local.ts', 'db/migrations/**'],
+      exclude: [
+        '**/*.d.ts',
+        'test/**',
+        'db/local.ts',
+        'db/migrations/**',
+        // Table declarations, no logic (their FK callbacks run only in drizzle-kit).
+        'db/schema/**',
+        // Auth.js configuration with no logic of its own; the sign-in E2E runs it.
+        'lib/auth.ts',
+        'app/api/auth/**',
+      ],
       // A non-regression ratchet, set just under real coverage once there is
-      // code to cover (2026-12-09, COOK-2: lines 76, statements 76, functions 100,
-      // branches 50; the Neon branch of db/client.ts runs only when deployed). Raise it as coverage grows; never lower it to make a
+      // code to cover (2026-12-09, COOK-3: lines 92.7, statements 91.7, functions 100,
+      // branches 86; the Neon branch of db/client.ts runs only when deployed). Raise it as coverage grows; never lower it to make a
       // change pass.
-      thresholds: { lines: 75, statements: 75, functions: 95, branches: 50 },
+      thresholds: { lines: 90, statements: 89, functions: 98, branches: 84 },
     },
     testTimeout: 30_000,
     hookTimeout: 60_000,

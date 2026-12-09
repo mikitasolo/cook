@@ -12,14 +12,19 @@ import * as schema from './schema';
  */
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
-let dbPromise: Promise<Db> | undefined;
+// Kept on globalThis, not in a module variable: Next bundles route handlers
+// and pages separately, so a module-level cache would give each bundle its own
+// connection. For PGlite that meant two databases on one folder, neither seeing
+// the other's writes (a session created by the sign-in callback was missing on
+// the page it redirected to).
+const cache = globalThis as typeof globalThis & { __cookDb?: Promise<Db> };
 
 export function getDb(): Promise<Db> {
-  dbPromise ??= connect().catch((error: unknown) => {
-    dbPromise = undefined; // let the next request retry instead of caching the failure
+  cache.__cookDb ??= connect().catch((error: unknown) => {
+    cache.__cookDb = undefined; // let the next request retry instead of caching the failure
     throw error;
   });
-  return dbPromise;
+  return cache.__cookDb;
 }
 
 async function connect(): Promise<Db> {
@@ -29,8 +34,9 @@ async function connect(): Promise<Db> {
     const { drizzle } = await import('drizzle-orm/neon-serverless');
     return drizzle({ client: new Pool({ connectionString: url }), schema }) as unknown as Db;
   }
-  if (process.env.VERCEL_ENV || process.env.NODE_ENV === 'production') {
+  if (process.env.VERCEL_ENV) {
     // A deployment must never quietly fall back to a throwaway local database.
+    // (A local production build, as E2E runs, may: it's still a local machine.)
     throw new Error('DATABASE_URL is not set');
   }
   const { openLocalDb } = await import('./local');

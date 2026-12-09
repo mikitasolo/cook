@@ -17,8 +17,16 @@ export default defineConfig({
   timeout: 30_000,
   expect: { timeout: 10_000 },
   // E2E runs the production build, the closest thing to what ships.
+  // A fresh local database and email outbox per run (.data/e2e, gitignored):
+  // the console transport writes each email there so a spec can follow a
+  // magic link (lib/env.ts emailOutboxDir, never on a deployment).
   webServer: {
-    command: `npm run build && npx next start --port ${E2E_PORT}`,
+    command: `rm -rf .data/e2e && npm run build && npx next start --port ${E2E_PORT}`,
+    env: {
+      PGLITE_DIR: '.data/e2e/pglite',
+      EMAIL_TRANSPORT: 'console',
+      EMAIL_OUTBOX_DIR: '.data/e2e/outbox',
+    },
     url: BASE_URL,
     timeout: 240_000,
     reuseExistingServer: false,
