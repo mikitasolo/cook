@@ -1,4 +1,5 @@
 import { Clock } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import type { Route } from 'next';
 import { Icon } from '@/components/ui/Icon';
@@ -11,8 +12,8 @@ import type { RecipeSummary } from '@/lib/recipes/data';
 import { formatMinutes, totalMinutes } from '@/lib/recipes/format';
 
 /**
- * A recipe in a cookbook's grid. Until it has a photo (COOK-7) the image area
- * is a warm tile with the dish's initial, never a grey box. Only the title is
+ * A recipe in a cookbook's grid: its cover photo, or until it has one a warm
+ * tile with the dish's initial, never a grey box. Only the title is
  * the link, stretched over the card (see CookbookCard).
  */
 export function RecipeCard({
@@ -34,7 +35,17 @@ export function RecipeCard({
           coverClass(recipe.id)
         )}
       >
-        <span className="font-serif text-6xl font-semibold text-ink/15">{initial}</span>
+        {recipe.cover ? (
+          <Image
+            src={recipe.cover.url}
+            alt=""
+            fill
+            sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw"
+            className="object-cover"
+          />
+        ) : (
+          <span className="font-serif text-6xl font-semibold text-ink/15">{initial}</span>
+        )}
       </div>
       <div className="flex flex-1 flex-col p-4">
         <h3 className="text-lg leading-snug [overflow-wrap:break-word]">

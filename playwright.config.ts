@@ -26,6 +26,7 @@ export default defineConfig({
       PGLITE_DIR: '.data/e2e/pglite',
       EMAIL_TRANSPORT: 'console',
       EMAIL_OUTBOX_DIR: '.data/e2e/outbox',
+      LOCAL_UPLOADS_DIR: '.data/e2e/uploads',
     },
     url: BASE_URL,
     timeout: 240_000,

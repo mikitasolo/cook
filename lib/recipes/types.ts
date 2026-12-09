@@ -110,6 +110,12 @@ export const recipeInputSchema = z.object({
     .pipe(z.string().max(LIMITS.notes))
     .transform((value) => (value === '' ? null : value)),
   sourceUrl,
+  /** Photo ids in order (the first is the cover), attached by setRecipePhotos. */
+  photos: z
+    .array(z.object({ id: z.string().min(1).max(40) }))
+    .max(11, 'At most 11 photos')
+    .default([])
+    .transform((list) => list.map((photo) => photo.id)),
   /** Free tags: normalised, duplicates dropped, at most 10 of up to 30 characters. */
   tags: z
     .array(z.string())

@@ -7,6 +7,8 @@ import { getDb } from '@/db/client';
 import { authorizeCookbook } from '@/lib/access';
 import { confirmsName, cookbookNameSchema } from '@/lib/cookbookName';
 import { createCookbook, deleteCookbook, renameCookbook } from '@/lib/cookbooks';
+import { photoUrlsOfCookbook } from '@/lib/photos/data';
+import { getPhotoStorage } from '@/lib/photos/storage';
 import { getCurrentUser } from '@/lib/session';
 
 export type FormState = { error: string | null };
@@ -66,7 +68,9 @@ export async function deleteCookbookAction(
     return { error: 'Type the cookbook’s name exactly to delete it' };
   }
 
+  const files = await photoUrlsOfCookbook(db, cookbookId);
   await deleteCookbook(db, cookbookId);
+  await getPhotoStorage().remove(files);
   revalidatePath('/');
   redirect('/');
 }

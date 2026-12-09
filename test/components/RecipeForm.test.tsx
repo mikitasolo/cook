@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { ToastProvider } from '@/components/ui/Toast';
 import { EMPTY_DRAFT, RecipeForm, type RecipeDraft } from '@/components/recipes/RecipeForm';
 import { moveLine } from '@/components/recipes/LineList';
 import { IngredientChecklist } from '@/components/recipes/IngredientChecklist';
@@ -29,12 +30,14 @@ function setup(initial: RecipeDraft = EMPTY_DRAFT) {
       undefined as void | { error: string; fieldErrors?: Record<string, string> }
   );
   render(
-    <RecipeForm
-      initial={initial}
-      onSave={onSave}
-      cancelHref="/cookbooks/c1"
-      submitLabel="Save recipe"
-    />
+    <ToastProvider>
+      <RecipeForm
+        initial={initial}
+        onSave={onSave}
+        cancelHref="/cookbooks/c1"
+        submitLabel="Save recipe"
+      />
+    </ToastProvider>
   );
   return { onSave, user: userEvent.setup() };
 }

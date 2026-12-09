@@ -4,6 +4,7 @@ import { updateRecipeAction } from '@/app/(app)/recipes/actions';
 import { RecipeForm, type RecipeDraft } from '@/components/recipes/RecipeForm';
 import { getDb } from '@/db/client';
 import { can } from '@/lib/access';
+import { recipePhotos } from '@/lib/photos/data';
 import { cookbookTags, getRecipeForUser } from '@/lib/recipes/data';
 import { requireUser } from '@/lib/session';
 
@@ -31,6 +32,7 @@ export default async function EditRecipePage({
     notes: recipe.notes ?? '',
     sourceUrl: recipe.sourceUrl ?? '',
     tags: recipe.tags,
+    photos: await recipePhotos(await getDb(), recipe.id),
   };
 
   return (

@@ -20,4 +20,15 @@ A date a person picks (the day a dish was cooked) is a calendar date stored as `
 
 - **`npm audit --omit=dev --audit-level=high`** must be clean for a PR that changes `package.json` / `package-lock.json` (run by hand: it needs the network, so it isn't in `verify`).
 - **`overrides`** in `package.json`, each with why:
+  - `zod: $zod` — `@vercel/blob` → `@vercel/oidc` → `@vercel/cli-config` pins a zod below 4.6.6 (GHSA-mrhx-c7xc-m3w5); this makes the tree use our own. Drop it once that chain moves on.
   - `nodemailer: $nodemailer` — Auth.js (`@auth/core`, `next-auth`) pins an old nodemailer with high-severity advisories; this makes the whole tree use our own (10.6.5+). Drop it once Auth.js depends on a fixed version.
+
+## Photos
+
+- **One pipeline** (`lib/photos/`): `POST /api/photos` takes one file (10 MB max), `processPhoto` sniffs its real format from the bytes (`sniffPhotoFormat`: JPEG, PNG, WebP, AVIF only; SVG and everything else refused before sharp reads anything), confirms sharp's decoder agrees, then turns it upright, caps it at 2000 px, and re-encodes it as WebP with **all metadata dropped** (EXIF, GPS, camera). sharp is loaded lazily and, process-wide, **every libvips loader is blocked except those four** (`sharp.block` / `unblock`), so nothing reaches librsvg, PDF or TIFF parsers. 50 MP input cap.
+- **Ownership by row, not URL**: each file is a `photos` row (uploader, `recipe_id` null until saved). A recipe save attaches photos **by id** inside the save's transaction (`setRecipePhotos`): only the uploader's own unattached photos or ones already on this recipe; anything else refuses the whole save. Order is position (0 = cover), 11 max. Photos taken off are deleted and their files freed **after** the transaction commits.
+- **Freeing files**: deleting a recipe or a cookbook collects its photo URLs first, deletes (rows cascade), then frees the files. Freeing is best-effort (`remove` logs a count, never a URL). A removed or discarded unsaved upload is handed back with `DELETE /api/photos/[id]` (own and unattached only, same answer either way). A closed tab still leaves orphans: COOK-25.
+- **Storage** (`getPhotoStorage`): Vercel Blob (`BLOB_READ_WRITE_TOKEN`, public, key `uploads/<userId>/<uuid>.webp`, no random suffix) when the token is set; locally a folder (`.data/uploads`, `LOCAL_UPLOADS_DIR`; E2E uses `.data/e2e/uploads`) served by `/api/local-uploads/…`, which 404s on any deployment and for any key not matching `PHOTO_KEY`. A deployment without the token throws. Local dev and E2E never write to the real store.
+- **Quota**: 500 MB of stored photo bytes per uploader (`USER_PHOTO_QUOTA_BYTES`).
+- **sharp on Vercel**: libvips is shipped by hand with `/api/photos` (`outputFileTracingIncludes` in `next.config.ts`), since Next traces sharp's binding but not the library it links (Wishlist's WIS-156). Only Linux builds show a miss, so smoke an upload on `staging` after any change to it.
+- **Display**: `next/image` only, from our Blob host's `uploads/` or `/api/local-uploads` (`images` in `next.config.ts`).
