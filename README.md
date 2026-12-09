@@ -11,7 +11,8 @@ Being built. The plan lives in Linear, project **Cook v1** (team Cook).
 - **Next.js 16** (App Router) and **React 19**, **TypeScript** (strict)
 - **Tailwind CSS v4**
 - **Vitest** + React Testing Library for unit, component and API tests; **Playwright** (+ axe) for end-to-end
-- Coming with their tickets: **Postgres** on Neon with **Drizzle** (COOK-2), **Auth.js** magic-link sign-in (COOK-3), **Vercel Blob** for photos (COOK-7), hosted on **Vercel** (COOK-11)
+- **Postgres** with **Drizzle ORM**: Neon (free tier) when deployed, **PGlite** (Postgres in WebAssembly) locally and in tests, so nothing needs Docker
+- Coming with their tickets: **Auth.js** magic-link sign-in (COOK-3), **Vercel Blob** for photos (COOK-7), hosted on **Vercel** (COOK-11)
 
 ## Prerequisites
 
@@ -31,19 +32,34 @@ In an extra git worktree, run `scripts/workspace-setup.sh` from its root instead
 
 ## Environment variables
 
-None yet. `.env.example` lists them as they're added; copy it to `.env.local`.
+`.env.example` lists them; copy it to `.env.local`.
+
+| Variable       | Needed                        | What it is                                                       |
+| -------------- | ----------------------------- | ---------------------------------------------------------------- |
+| `DATABASE_URL` | Deployments; optional locally | Postgres connection string (a Neon branch). Unset → local PGlite |
+
+## Database
+
+Schema lives in `db/schema/`, migrations in `db/migrations/` (SQL, generated, committed).
+
+- **Locally, with no `DATABASE_URL`**: the app opens a PGlite database in `.data/pglite` (gitignored, one per checkout) and brings it up to the latest migration on first use. Delete the folder to start over.
+- **Against Neon**: set `DATABASE_URL` to a Neon branch's connection string (make a dev branch; never point local dev at production).
+- **Changing the schema**: edit `db/schema/`, run `npm run db:generate`, review and commit the SQL it writes.
+- **Applying migrations**: `npm run db:migrate` migrates whatever `DATABASE_URL` points at (or the local PGlite). Deployed databases are migrated by the operator, by hand, before the deploy that needs them; the build never migrates.
 
 ## Scripts
 
-| Script             | What it does                                                      |
-| ------------------ | ----------------------------------------------------------------- |
-| `npm run dev`      | Dev server on this checkout's port (`scripts/dev-port.mjs`)       |
-| `npm run build`    | Production build                                                  |
-| `npm run verify`   | lint, format check, typecheck, tests with coverage, build         |
-| `npm run lint`     | ESLint                                                            |
-| `npm run format`   | Prettier (write); `format:check` only checks                      |
-| `npm test`         | Vitest once; `test:watch` watches, `test:cov` adds coverage       |
-| `npm run test:e2e` | Playwright against a production build on this checkout's E2E port |
+| Script                | What it does                                                      |
+| --------------------- | ----------------------------------------------------------------- |
+| `npm run dev`         | Dev server on this checkout's port (`scripts/dev-port.mjs`)       |
+| `npm run build`       | Production build                                                  |
+| `npm run verify`      | lint, format check, typecheck, tests with coverage, build         |
+| `npm run lint`        | ESLint                                                            |
+| `npm run format`      | Prettier (write); `format:check` only checks                      |
+| `npm test`            | Vitest once; `test:watch` watches, `test:cov` adds coverage       |
+| `npm run test:e2e`    | Playwright against a production build on this checkout's E2E port |
+| `npm run db:generate` | Write a SQL migration from changes in `db/schema/`                |
+| `npm run db:migrate`  | Apply pending migrations to `DATABASE_URL` (or the local PGlite)  |
 
 ## Development workflow
 
