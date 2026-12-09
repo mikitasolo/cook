@@ -36,3 +36,18 @@ describe('Field', () => {
     );
   });
 });
+
+describe('Field wiring always wins', () => {
+  // regression: an Input given its own id inside a Field lost its label
+  // (the invite-link field read as unlabelled).
+  it('keeps the label attached when the control is given its own id', () => {
+    render(
+      <Field label="Your invite link" help="Copy it now.">
+        <Input id="mine" readOnly value="x" />
+      </Field>
+    );
+    expect(screen.getByRole('textbox', { name: 'Your invite link' })).toHaveAccessibleDescription(
+      'Copy it now.'
+    );
+  });
+});

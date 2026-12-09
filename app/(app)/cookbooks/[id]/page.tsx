@@ -1,4 +1,4 @@
-import { CookingPot, Plus } from 'lucide-react';
+import { CookingPot, Plus, Users } from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -52,6 +52,13 @@ export default async function CookbookPage({ params }: Props) {
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {canAdd && recipes.length > 0 && addLink}
+          <Link
+            href={`/cookbooks/${cookbook.id}/people` as Route}
+            className={buttonClassName({ variant: 'secondary', size: 'md' })}
+          >
+            <Icon icon={Users} size="sm" />
+            {can(role, 'manage') ? 'Share' : 'People'}
+          </Link>
           {can(role, 'manage') && <CookbookActions cookbookId={cookbook.id} name={cookbook.name} />}
         </div>
       </div>

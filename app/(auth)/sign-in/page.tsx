@@ -1,5 +1,6 @@
 import type { Metadata, Route } from 'next';
 import { redirect } from 'next/navigation';
+import { requestOrigin } from '@/lib/requestOrigin';
 import { safeNextPath } from '@/lib/safeRedirect';
 import { getCurrentUser } from '@/lib/session';
 import { SignInForm } from './SignInForm';
@@ -13,7 +14,7 @@ export default async function SignInPage({
 }) {
   const params = await searchParams;
   // Auth.js passes `callbackUrl`; our own redirects pass `next`.
-  const next = safeNextPath(params.next ?? params.callbackUrl);
+  const next = safeNextPath(params.next ?? params.callbackUrl, '/', await requestOrigin());
   if (await getCurrentUser()) redirect(next as Route);
 
   return <SignInForm next={next} linkExpired={params.error === 'Verification'} />;
