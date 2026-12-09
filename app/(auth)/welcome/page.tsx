@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { requestOrigin } from '@/lib/requestOrigin';
 import { safeNextPath } from '@/lib/safeRedirect';
 import { getCurrentUser } from '@/lib/session';
 import { WelcomeForm } from './WelcomeForm';
@@ -12,7 +13,7 @@ export default async function WelcomePage({
   searchParams: Promise<{ next?: string; callbackUrl?: string }>;
 }) {
   const params = await searchParams;
-  const next = safeNextPath(params.next ?? params.callbackUrl);
+  const next = safeNextPath(params.next ?? params.callbackUrl, '/', await requestOrigin());
   const user = await getCurrentUser();
   if (!user) redirect(`/sign-in?next=${encodeURIComponent('/welcome')}`);
 

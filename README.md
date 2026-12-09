@@ -7,6 +7,7 @@ A private cookbook for your family: save recipes with their ingredients, steps a
 - Sign in with a magic link (no passwords); pick the name your family sees on first sign-in
 - Cookbooks: start with one, make more, rename, delete (typing the name to confirm); see the ones shared with you
 - Recipes: ingredients with sections, steps, times, servings, notes and a source; paste a whole ingredient list or method and it's split into lines; reorder by drag, keyboard or menu; tick off ingredients while cooking
+- Sharing: the owner makes an invite link (can view, or can also edit), sends it in any chat; people sign up through it and join. The owner changes roles, removes people and turns links off; members can leave
 - Cook log: "I cooked this" with the date, a 1–5 rating and notes; every recipe keeps its history (who, when, how it went), times cooked and average rating, also shown on its card
 - Light, dark or system theme
 

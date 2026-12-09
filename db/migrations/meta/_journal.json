@@ -36,6 +36,13 @@
       "when": 1796832380941,
       "tag": "0004_cook_logs",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796832796421,
+      "tag": "0005_invite_links",
+      "breakpoints": true
     }
   ]
 }
