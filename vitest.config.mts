@@ -7,6 +7,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./', import.meta.url)),
+      'server-only': fileURLToPath(new URL('./test/stubs/server-only.ts', import.meta.url)),
     },
   },
   test: {
@@ -24,11 +25,13 @@ export default defineConfig({
       // components and pure lib logic. Pages (app/**/page.tsx) are covered by
       // Playwright instead.
       include: ['app/api/**/*.ts', 'components/**/*.tsx', 'lib/**/*.ts', 'db/**/*.ts'],
-      exclude: ['**/*.d.ts', 'test/**'],
+      // db/local.ts only opens the on-disk dev database; tests use test/db.ts.
+      exclude: ['**/*.d.ts', 'test/**', 'db/local.ts', 'db/migrations/**'],
       // A non-regression ratchet, set just under real coverage once there is
-      // code to cover. Raise it as coverage grows; never lower it to make a
+      // code to cover (2026-12-09, COOK-2: lines 76, statements 76, functions 100,
+      // branches 50; the Neon branch of db/client.ts runs only when deployed). Raise it as coverage grows; never lower it to make a
       // change pass.
-      thresholds: { lines: 0, statements: 0, functions: 0, branches: 0 },
+      thresholds: { lines: 75, statements: 75, functions: 95, branches: 50 },
     },
     testTimeout: 30_000,
     hookTimeout: 60_000,

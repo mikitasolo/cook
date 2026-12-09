@@ -4,7 +4,7 @@ Working instructions for AI agents (and humans) contributing to this repo. This 
 
 ## Project
 
-Cook, a private family cookbook: **Next.js 16 (App Router), React 19, TypeScript (`strict`, keep it green), Tailwind v4**. Package manager is **npm**, Node 24. Path alias `@/*` maps to the repo root. Postgres (Neon) with Drizzle, Auth.js magic-link sign-in and Vercel Blob arrive with COOK-2, COOK-3 and COOK-7.
+Cook, a private family cookbook: **Next.js 16 (App Router), React 19, TypeScript (`strict`, keep it green), Tailwind v4**. Package manager is **npm**, Node 24. Path alias `@/*` maps to the repo root. **Postgres with Drizzle ORM** (Neon when deployed, PGlite locally and in tests). Auth.js magic-link sign-in and Vercel Blob arrive with COOK-3 and COOK-7.
 
 ## Commands
 
@@ -18,6 +18,8 @@ npx tsc --noEmit     # typecheck — must pass before done
 npm run test:cov     # full Vitest suite + the coverage floor in vitest.config.mts — must pass before done
 npm run build        # production build — must pass before done
 npm run test:e2e     # Playwright end-to-end suite against a production build
+npm run db:generate  # write a SQL migration from db/schema changes (commit it)
+npm run db:migrate   # apply migrations to DATABASE_URL, or the local PGlite when unset
 npm run test:watch   # watch mode
 npm test             # the Vitest suite without coverage
 ```
@@ -87,7 +89,7 @@ Labels: one **Type** (Feature / Bug / Improvement / Tech debt — maps to the co
 
 - `test/unit/**` — pure functions and schemas (node env, no DB).
 - `test/components/**` — React Testing Library; **`// @vitest-environment jsdom`** as the first line.
-- `test/api/**` — route handlers and server actions against the database (harness arrives with COOK-2).
+- `test/api/**` — route handlers and server actions against a real database: an in-memory PGlite per file, migrated, emptied before each test (`test/db.ts`). Start the file with `vi.mock('@/db/client', async () => (await import('../db')).mockDbClient());` and call `setupTestDb()`; read and seed through `testDb()`. `server-only` is stubbed for Vitest.
 - `e2e/**` — Playwright, against a production build (`webServer` in `playwright.config.ts`). Specs are `*.public.spec.ts` (signed out) or `*.authed.spec.ts`. Every spec imports `test` / `expect` from `e2e/fixtures.ts`, never `@playwright/test` (ESLint enforces): that `test` fails a spec on any uncaught page error or unallowed `console.error`. Keep E2E to a few resilient smoke tests per flow.
 
 ## Rules by topic
@@ -100,6 +102,7 @@ Labels: one **Type** (Feature / Bug / Improvement / Tech debt — maps to the co
 ### [Backend & platform](docs/agents/backend.md)
 
 - **Security headers** (CSP and friends) live in `next.config.ts`; a new third-party origin is added there deliberately, with a comment.
+- **Database**: every query goes through `getDb()` (`db/client.ts`); schema changes are a generated, committed migration; deployed databases are migrated by the operator before the deploy, never by the build.
 - **Dates** a person picks (cooked on) are calendar dates (`YYYY-MM-DD`), never timestamps.
 
 ### [UI & design](docs/agents/ui.md)
@@ -115,3 +118,21 @@ When a change affects how the project is set up, run, or structured, update the 
 - New or removed user-facing **feature** → the README feature list.
 - New or changed **convention, invariant, or workflow** → the topic file in `docs/agents/` it belongs to, plus its one-line entry under Rules by topic here. **Keep this file lean**: detail goes in the topic files.
 - **Deferred ideas and follow-ups** go to Linear (Backlog), not into a file in the repo.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

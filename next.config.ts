@@ -31,6 +31,9 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   typedRoutes: true,
+  // PGlite (local dev only, db/local.ts) loads its WebAssembly build and data
+  // files from its own package directory, so it must not be bundled.
+  serverExternalPackages: ['@electric-sql/pglite'],
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
