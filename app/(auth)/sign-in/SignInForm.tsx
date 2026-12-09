@@ -16,19 +16,19 @@ export function SignInForm({ next, linkExpired }: { next: string; linkExpired: b
   if (state.status === 'sent') {
     return (
       <div role="status">
-        <span className="bg-success-soft text-success mb-4 inline-flex size-12 items-center justify-center rounded-full">
+        <span className="mb-4 inline-flex size-12 items-center justify-center rounded-full bg-success-soft text-success">
           <Icon icon={MailCheck} size="lg" />
         </span>
         <h1 className="text-2xl">Check your email</h1>
-        <p className="text-muted mt-2">
-          We sent a sign-in link to <span className="text-ink font-medium">{state.email}</span>. It
+        <p className="mt-2 text-muted">
+          We sent a sign-in link to <span className="font-medium text-ink">{state.email}</span>. It
           works once, for the next 24 hours.
         </p>
-        <p className="text-muted mt-6 text-sm">
+        <p className="mt-6 text-sm text-muted">
           Nothing there? Check spam, or{' '}
           <a
             href={`/sign-in?next=${encodeURIComponent(next)}`}
-            className="text-accent font-medium underline-offset-4 hover:underline"
+            className="font-medium text-accent underline-offset-4 hover:underline"
           >
             use another address
           </a>
@@ -43,9 +43,9 @@ export function SignInForm({ next, linkExpired }: { next: string; linkExpired: b
   return (
     <>
       <h1 className="text-2xl">Sign in</h1>
-      <p className="text-muted mt-1.5 mb-6">No password needed: we’ll email you a link.</p>
+      <p className="mt-1.5 mb-6 text-muted">No password needed: we’ll email you a link.</p>
       {linkExpired && !error && (
-        <p className="bg-accent-soft text-accent mb-5 rounded-md px-3.5 py-2.5 text-sm">
+        <p className="mb-5 rounded-md bg-accent-soft px-3.5 py-2.5 text-sm text-accent">
           That link has expired or was already used. Enter your email for a new one.
         </p>
       )}

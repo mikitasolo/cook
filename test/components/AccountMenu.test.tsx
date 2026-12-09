@@ -29,7 +29,9 @@ async function openMenu() {
 describe('AccountMenu', () => {
   it('shows who is signed in, with initials on the trigger', async () => {
     render(<AccountMenu name="Olga Petrova" />);
-    expect(screen.getByRole('button', { name: 'Account' })).toHaveTextContent('OP');
+    expect(
+      screen.getByRole('button', { name: 'Account' }).querySelector('[data-initials]')
+    ).toHaveAttribute('data-initials', 'OP');
     await openMenu();
     expect(screen.getByText('Olga Petrova')).toBeInTheDocument();
     expect(screen.getByRole('menuitemradio', { name: 'System' })).toHaveAttribute(

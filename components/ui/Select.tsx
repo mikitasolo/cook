@@ -29,7 +29,7 @@ export function Select({ className, children, ...rest }: SelectHTMLAttributes<HT
       <Icon
         icon={ChevronDown}
         size="sm"
-        className="text-muted pointer-events-none absolute top-1/2 right-3 -translate-y-1/2"
+        className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted"
       />
     </div>
   );

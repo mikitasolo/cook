@@ -59,7 +59,7 @@ export function Dialog({
         if (event.target === event.currentTarget && !busy) onClose(); // a click on the backdrop
       }}
       className={cn(
-        'border-line bg-surface text-ink shadow-pop m-auto w-[calc(100%-2rem)] rounded-xl border p-0',
+        'm-auto w-[calc(100%-2rem)] rounded-xl border border-line bg-surface p-0 text-ink shadow-pop',
         'max-h-[calc(100dvh-2rem)] backdrop:bg-transparent open:flex open:flex-col',
         WIDTHS[size]
       )}
@@ -70,7 +70,7 @@ export function Dialog({
             {title}
           </h2>
           {description && (
-            <p id={descriptionId} className="text-muted mt-1 text-sm">
+            <p id={descriptionId} className="mt-1 text-sm text-muted">
               {description}
             </p>
           )}

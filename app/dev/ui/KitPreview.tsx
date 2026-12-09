@@ -32,7 +32,7 @@ export function KitPreview() {
       <header className="space-y-2">
         <Logo />
         <h1 className="text-4xl">Borscht with smoked pears</h1>
-        <p className="text-muted text-lg">
+        <p className="text-lg text-muted">
           Grandma’s, from the green notebook. Serif and sans both cover Cyrillic: Бабушкин борщ.
         </p>
       </header>

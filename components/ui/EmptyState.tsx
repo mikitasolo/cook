@@ -25,7 +25,7 @@ export function EmptyState({
     <div
       role={tone === 'error' ? 'alert' : undefined}
       className={cn(
-        'border-line-strong flex flex-col items-center rounded-xl border border-dashed px-6 py-12 text-center',
+        'flex flex-col items-center rounded-xl border border-dashed border-line-strong px-6 py-12 text-center',
         className
       )}
     >
@@ -38,7 +38,7 @@ export function EmptyState({
         <Icon icon={icon} size="lg" />
       </span>
       <h2 className="text-xl">{title}</h2>
-      {children && <div className="text-muted mt-2 max-w-sm">{children}</div>}
+      {children && <div className="mt-2 max-w-sm text-muted">{children}</div>}
       {actions && <div className="mt-6 flex flex-wrap justify-center gap-3">{actions}</div>}
     </div>
   );

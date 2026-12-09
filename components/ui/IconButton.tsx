@@ -28,11 +28,11 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cn(
-        'text-ink inline-flex shrink-0 items-center justify-center rounded-md transition-colors duration-150',
+        'inline-flex shrink-0 items-center justify-center rounded-md text-ink transition-colors duration-150',
         'disabled:pointer-events-none disabled:opacity-50',
         variant === 'ghost'
           ? 'hover:bg-surface-2'
-          : 'border-line-strong bg-surface hover:bg-surface-2 border',
+          : 'border border-line-strong bg-surface hover:bg-surface-2',
         BOX[size],
         className
       )}

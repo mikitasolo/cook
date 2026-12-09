@@ -1,4 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+import { signIn, uniqueEmail } from './auth';
 import { expect, test } from './fixtures';
 
 // Serious and critical axe violations fail the suite, in both themes. A new
@@ -20,4 +22,26 @@ for (const theme of ['light', 'dark'] as const) {
       expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([]);
     });
   }
+}
+
+async function expectNoSeriousViolations(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  const serious = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([]);
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`signed-in home and a cookbook have no serious accessibility violations (${theme})`, async ({
+    page,
+  }) => {
+    await page.addInitScript((value) => localStorage.setItem('cook-theme', value), theme);
+    await signIn(page, uniqueEmail(`a11y-${theme}`), 'Axe Tester');
+    await expectNoSeriousViolations(page);
+    await page.getByRole('button', { name: 'Account' }).click();
+    await expectNoSeriousViolations(page);
+    await page.keyboard.press('Escape');
+    await page.getByRole('link', { name: 'My cookbook' }).click();
+    await page.getByRole('heading', { level: 1, name: 'My cookbook' }).waitFor();
+    await expectNoSeriousViolations(page);
+  });
 }

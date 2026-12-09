@@ -61,7 +61,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className="animate-toast-in border-line bg-surface shadow-pop pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-lg border py-2.5 pr-2 pl-3.5 text-sm"
+            className="pointer-events-auto flex w-full max-w-sm animate-toast-in items-center gap-3 rounded-lg border border-line bg-surface py-2.5 pr-2 pl-3.5 text-sm shadow-pop"
           >
             <Icon
               icon={toast.tone === 'error' ? CircleAlert : CircleCheck}
@@ -76,7 +76,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   toast.action?.onClick();
                   dismiss(toast.id);
                 }}
-                className="text-accent hover:bg-accent-soft rounded-md px-2 py-1 font-semibold"
+                className="rounded-md px-2 py-1 font-semibold text-accent hover:bg-accent-soft"
               >
                 {toast.action.label}
               </button>
@@ -85,7 +85,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               type="button"
               aria-label="Dismiss"
               onClick={() => dismiss(toast.id)}
-              className="text-muted hover:bg-surface-2 inline-flex size-8 items-center justify-center rounded-md"
+              className="inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2"
             >
               <Icon icon={X} size="sm" />
             </button>

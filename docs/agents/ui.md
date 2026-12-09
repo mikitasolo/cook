@@ -18,6 +18,7 @@ Use these; never hand-build a copy.
 
 - **`Button`**: `primary` (one per view: the main action), `secondary`, `ghost` (Cancel, quiet actions), `danger-soft` (starting a delete), `danger` (only the confirming button of a delete). Sizes `sm` 36px (toolbars), `md` 40px (dialogs, card actions), `lg` 44px (default: forms, page CTAs). `type="button"` by default. `pending` shows a spinner and blocks clicks; pair it with a pending label ("Saving…"). A link that looks like a button uses `buttonClassName()`.
 - **`IconButton`**: icon-only, `label` required (it's the accessible name and tooltip).
+- **Avatar initials** (account menu) are drawn with CSS `content: attr(data-initials)`, not text, so the button's accessible name ("Account") contains all its visible text (WCAG label in name). Trade-off: voice control can't target "OP".
 - **`Field`** + **`Input`** / **`Textarea`** / **`Select`**: the Field gives the control its label, help and error, `aria-describedby` and `aria-invalid`. Fields type at 16px on phones (iOS zooms into anything smaller); never block zoom instead. `Select` is native on purpose (the phone's own picker).
 - **`Dialog`**: every modal, on the native `<dialog>` (browser focus trap, inert page, Escape, focus back to the opener). Title, optional description, body, footer with Cancel then the primary action. `busy` blocks every way out while a write is in flight. Put `autoFocus` on what should take focus (Cancel for destructive confirmations).
 - **`Menu`**: a menu of actions (WAI-ARIA menu button): Enter / Space / ↓ open on the first item, ↑ on the last; arrows wrap, Home / End; Escape and Tab close; choosing refocuses the trigger, then acts. Items, radio items (`menuitemradio`), labels and separators.
@@ -25,6 +26,7 @@ Use these; never hand-build a copy.
 - **`Skeleton`**: loading placeholders that mirror the layout they stand in for.
 - **`Toast`** (`useToast().showToast`): short confirmations, at most three, 4s (8s with an action), at most one action (Undo). Errors use `tone: 'error'`.
 - **`Icon`**: every icon, from Lucide only, in four sizes: `xs` 12, `sm` 16 (in sm/md controls, beside `text-sm`), `md` 18 (lg controls, icon buttons, menus), `lg` 24 (empty states). Never an inline `<svg>` or an emoji as an icon. Decorative unless given a `label`.
+- **`CookbookCard`** (`components/cookbooks/`): a cookbook is a small cloth-bound book: portrait 3:4 cover in one of six cloth colours (`--cover-1…6`, picked from the id by `coverClass`, so a rename keeps it), stitched spine, serif title; two per row on phones, up to five on wide screens.
 - **`Logo` / `LogoMark`** (`components/Logo.tsx`): the bowl mark, same drawing as `app/icon.svg`.
 
 ## Layout
