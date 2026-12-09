@@ -2,11 +2,15 @@ import { ChevronLeft, ExternalLink } from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { CookLogButton } from '@/components/cookLog/CookLogButton';
+import { CookLogSection } from '@/components/cookLog/CookLogSection';
 import { IngredientChecklist } from '@/components/recipes/IngredientChecklist';
 import { RecipeActions } from '@/components/recipes/RecipeActions';
 import { Icon } from '@/components/ui/Icon';
 import { getDb } from '@/db/client';
 import { can } from '@/lib/access';
+import { todayIn } from '@/lib/calendarDate';
+import { cookStats, listCookLog, NO_STATS } from '@/lib/cookLog/data';
 import { plural } from '@/lib/plural';
 import { getRecipeForUser } from '@/lib/recipes/data';
 import { formatMinutes, sourceHost, totalMinutes } from '@/lib/recipes/format';
@@ -24,9 +28,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function RecipePage({ params }: Props) {
   const { recipeId } = await params;
   const user = await requireUser(`/recipes/${recipeId}`);
-  const found = await getRecipeForUser(await getDb(), user.id, recipeId);
+  const db = await getDb();
+  const found = await getRecipeForUser(db, user.id, recipeId);
   if (!found) notFound();
   const { recipe, access } = found;
+  const [log, stats] = await Promise.all([
+    listCookLog(db, recipe.id, user.id),
+    cookStats(db, [recipe.id]).then((all) => all.get(recipe.id) ?? NO_STATS),
+  ]);
+  const currentYear = Number(todayIn('UTC').slice(0, 4));
 
   const total = totalMinutes(recipe.prepMinutes, recipe.cookMinutes);
   const facts = [
@@ -61,12 +71,15 @@ export default async function RecipePage({ params }: Props) {
 
       <header className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="max-w-3xl min-w-0">
-          <h1 className="text-3xl [overflow-wrap:anywhere] sm:text-4xl">{recipe.title}</h1>
+          <h1 className="text-3xl [overflow-wrap:break-word] sm:text-4xl">{recipe.title}</h1>
           {recipe.description && <p className="mt-3 text-lg text-muted">{recipe.description}</p>}
         </div>
-        {can(access.role, 'editRecipes') && (
-          <RecipeActions recipeId={recipe.id} title={recipe.title} />
-        )}
+        <div className="flex shrink-0 flex-wrap gap-2">
+          {can(access.role, 'log') && <CookLogButton recipeId={recipe.id} />}
+          {can(access.role, 'editRecipes') && (
+            <RecipeActions recipeId={recipe.id} title={recipe.title} />
+          )}
+        </div>
       </header>
 
       {facts.length > 0 && (
@@ -147,6 +160,13 @@ export default async function RecipePage({ params }: Props) {
           )}
         </section>
       </div>
+      <CookLogSection
+        entries={log}
+        stats={stats}
+        role={access.role}
+        viewerId={user.id}
+        currentYear={currentYear}
+      />
     </main>
   );
 }

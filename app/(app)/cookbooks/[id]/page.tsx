@@ -9,6 +9,7 @@ import { Icon } from '@/components/ui/Icon';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { getDb } from '@/db/client';
 import { can, getCookbookAccess } from '@/lib/access';
+import { todayIn } from '@/lib/calendarDate';
 import { listRecipes } from '@/lib/recipes/data';
 import { roleLabel } from '@/lib/roleLabel';
 import { getCurrentUser, requireUser } from '@/lib/session';
@@ -30,6 +31,7 @@ export default async function CookbookPage({ params }: Props) {
   if (!access) notFound();
   const { cookbook, role } = access;
   const recipes = await listRecipes(db, cookbook.id);
+  const currentYear = Number(todayIn('UTC').slice(0, 4));
   const canAdd = can(role, 'editRecipes');
   const addLink = (
     <Link
@@ -43,9 +45,9 @@ export default async function CookbookPage({ params }: Props) {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-3xl [overflow-wrap:anywhere] sm:text-4xl">{cookbook.name}</h1>
+          <h1 className="text-3xl [overflow-wrap:break-word] sm:text-4xl">{cookbook.name}</h1>
           {role !== 'owner' && <p className="mt-2 text-muted">{roleLabel(role)}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -58,7 +60,7 @@ export default async function CookbookPage({ params }: Props) {
         <ul className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {recipes.map((recipe) => (
             <li key={recipe.id}>
-              <RecipeCard recipe={recipe} />
+              <RecipeCard recipe={recipe} currentYear={currentYear} />
             </li>
           ))}
         </ul>

@@ -44,7 +44,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const showToast = useCallback<ToastApi['showToast']>(
     (message, { tone = 'success', action } = {}) => {
       const id = nextId.current++;
-      setToasts((current) => [...current, { id, message, tone, action }].slice(-MAX_TOASTS));
+      // The same message again replaces the earlier one (with a fresh timer)
+      // instead of stacking copies; toasts with an action are never merged.
+      setToasts((current) =>
+        [
+          ...current.filter(
+            (toast) => action || toast.action || toast.message !== message || toast.tone !== tone
+          ),
+          { id, message, tone, action },
+        ].slice(-MAX_TOASTS)
+      );
       setTimeout(() => dismiss(id), action ? 8000 : 4000);
     },
     [dismiss]
