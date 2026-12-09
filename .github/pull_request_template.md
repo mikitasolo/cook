@@ -10,7 +10,7 @@ Closes COOK-
 
 ## How it was tested
 
-<!-- No CI: list the checks run locally on the final commit (`npm run verify`, plus `npm run test:e2e` if a covered flow changed) and their results. -->
+<!-- CI runs verify and E2E on this PR. List anything it does not cover that you checked by hand (a staging smoke, a manual flow). -->
 
 ## Manual steps
 
