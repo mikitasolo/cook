@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { CookLogButton } from '@/components/cookLog/CookLogButton';
 import { CookLogSection } from '@/components/cookLog/CookLogSection';
 import { IngredientChecklist } from '@/components/recipes/IngredientChecklist';
+import { PhotoGallery } from '@/components/recipes/PhotoGallery';
 import { RecipeActions } from '@/components/recipes/RecipeActions';
 import { TagChips } from '@/components/recipes/TagChips';
 import { Icon } from '@/components/ui/Icon';
@@ -12,6 +13,7 @@ import { getDb } from '@/db/client';
 import { can } from '@/lib/access';
 import { todayIn } from '@/lib/calendarDate';
 import { cookStats, listCookLog, NO_STATS } from '@/lib/cookLog/data';
+import { recipePhotos } from '@/lib/photos/data';
 import { plural } from '@/lib/plural';
 import { getRecipeForUser } from '@/lib/recipes/data';
 import { formatMinutes, sourceHost, totalMinutes } from '@/lib/recipes/format';
@@ -33,9 +35,10 @@ export default async function RecipePage({ params }: Props) {
   const found = await getRecipeForUser(db, user.id, recipeId);
   if (!found) notFound();
   const { recipe, access } = found;
-  const [log, stats] = await Promise.all([
+  const [log, stats, photos] = await Promise.all([
     listCookLog(db, recipe.id, user.id),
     cookStats(db, [recipe.id]).then((all) => all.get(recipe.id) ?? NO_STATS),
+    recipePhotos(db, recipe.id),
   ]);
   const currentYear = Number(todayIn('UTC').slice(0, 4));
 
@@ -82,6 +85,12 @@ export default async function RecipePage({ params }: Props) {
           )}
         </div>
       </header>
+
+      {photos.length > 0 && (
+        <div className="mt-6 max-w-3xl">
+          <PhotoGallery photos={photos} title={recipe.title} />
+        </div>
+      )}
 
       {recipe.tags.length > 0 && (
         <div className="mt-5">

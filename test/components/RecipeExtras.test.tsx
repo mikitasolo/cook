@@ -6,6 +6,9 @@ import { ToastProvider } from '@/components/ui/Toast';
 
 const deleteRecipeAction = vi.hoisted(() => vi.fn());
 vi.mock('@/app/(app)/recipes/actions', () => ({ deleteRecipeAction }));
+vi.mock('next/image', () => ({
+  default: ({ src, alt }: { src: string; alt: string }) => <img src={src} alt={alt} />,
+}));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>
@@ -74,6 +77,7 @@ describe('RecipeCard', () => {
           stats: { timesCooked: 0, lastCookedOn: null, averageRating: null, ratingCount: 0 },
           tags: [],
           createdAt: new Date(),
+          cover: null,
         }}
       />
     );
@@ -96,6 +100,7 @@ describe('RecipeCard', () => {
           stats: { timesCooked: 0, lastCookedOn: null, averageRating: null, ratingCount: 0 },
           tags: [],
           createdAt: new Date(),
+          cover: null,
         }}
       />
     );
@@ -129,7 +134,14 @@ describe('RecipeForm sections, details and pasted ingredients', () => {
     const onSave = vi.fn(async (_draft: unknown) => undefined);
     const user = userEvent.setup();
     render(
-      <RecipeForm initial={EMPTY_DRAFT} onSave={onSave} cancelHref="/x" submitLabel="Save recipe" />
+      <ToastProvider>
+        <RecipeForm
+          initial={EMPTY_DRAFT}
+          onSave={onSave}
+          cancelHref="/x"
+          submitLabel="Save recipe"
+        />
+      </ToastProvider>
     );
 
     await user.type(screen.getByRole('textbox', { name: 'Recipe name' }), 'Plov');
@@ -181,12 +193,45 @@ describe('RecipeForm sections, details and pasted ingredients', () => {
   it('can keep editing instead of discarding', async () => {
     const user = userEvent.setup();
     render(
-      <RecipeForm initial={EMPTY_DRAFT} onSave={vi.fn()} cancelHref="/x" submitLabel="Save" />
+      <ToastProvider>
+        <RecipeForm initial={EMPTY_DRAFT} onSave={vi.fn()} cancelHref="/x" submitLabel="Save" />
+      </ToastProvider>
     );
     await user.type(screen.getByRole('textbox', { name: 'Recipe name' }), 'X');
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await user.click(screen.getByRole('button', { name: 'Keep editing' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Recipe name' })).toHaveValue('X');
+  });
+});
+
+describe('RecipeForm, discarding with fresh uploads', () => {
+  it('hands back photos uploaded in this form when the changes are discarded', async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      url === '/api/photos'
+        ? new Response(JSON.stringify({ id: 'fresh1', url: '/p.webp', width: 1, height: 1 }), {
+            status: 201,
+          })
+        : new Response(null, { status: 204 })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <RecipeForm initial={EMPTY_DRAFT} onSave={vi.fn()} cancelHref="/x" submitLabel="Save" />
+      </ToastProvider>
+    );
+    await user.upload(
+      screen.getByLabelText('Add photos'),
+      new File(['x'], 'a.jpg', { type: 'image/jpeg' })
+    );
+    await screen.findByRole('img', { name: 'Cover photo' });
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('link', { name: 'Discard' }));
+    expect(fetchMock).toHaveBeenCalledWith('/api/photos/fresh1', {
+      method: 'DELETE',
+      keepalive: true,
+    });
+    vi.unstubAllGlobals();
   });
 });

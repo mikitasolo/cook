@@ -4,6 +4,7 @@ import type { Db } from '@/db/client';
 import { cookbookMembers, cookbooks, recipes, type Recipe } from '@/db/schema';
 import { getCookbookAccess, type CookbookAccess } from '@/lib/access';
 import { cookStats, NO_STATS, type CookStats } from '@/lib/cookLog/data';
+import { coverPhotos, type PhotoView } from '@/lib/photos/data';
 import { buildSearchText, normalizeTag, searchWords } from './search';
 import type { RecipeData } from './types';
 
@@ -18,6 +19,7 @@ export interface RecipeSummary {
   ingredientCount: number;
   /** How often it was made and how it's rated (cook_logs). */
   stats: CookStats;
+  cover: PhotoView | null;
 }
 
 export const RECIPE_SORTS = ['recent', 'name', 'cooked', 'rating'] as const;
@@ -54,13 +56,12 @@ export async function listRecipes(
         ? and(eq(recipes.cookbookId, cookbookId), arrayContains(recipes.tags, [wanted]))
         : eq(recipes.cookbookId, cookbookId)
     );
-  const stats = await cookStats(
-    db,
-    rows.map((row) => row.id)
-  );
+  const ids = rows.map((row) => row.id);
+  const [stats, covers] = await Promise.all([cookStats(db, ids), coverPhotos(db, ids)]);
   const summaries = rows.map(({ ingredients, ...row }) => ({
     ...row,
     stats: stats.get(row.id) ?? NO_STATS,
+    cover: covers.get(row.id) ?? null,
     ingredientCount: ingredients.filter((line) => line.kind === 'item').length,
   }));
   return sortRecipes(summaries, sort);
@@ -182,7 +183,7 @@ export async function createRecipe(
   db: Db,
   cookbookId: string,
   createdBy: string,
-  data: RecipeData
+  { photos: _photos, ...data }: RecipeData
 ): Promise<Recipe> {
   const [created] = await db
     .insert(recipes)
@@ -191,7 +192,11 @@ export async function createRecipe(
   return created;
 }
 
-export async function updateRecipe(db: Db, recipeId: string, data: RecipeData): Promise<void> {
+export async function updateRecipe(
+  db: Db,
+  recipeId: string,
+  { photos: _photos, ...data }: RecipeData
+): Promise<void> {
   await db
     .update(recipes)
     .set({ ...data, searchText: buildSearchText(data), updatedAt: new Date() })

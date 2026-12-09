@@ -34,6 +34,20 @@ const nextConfig: NextConfig = {
   // PGlite (local dev only, db/local.ts) loads its WebAssembly build and data
   // files from its own package directory, so it must not be bundled.
   serverExternalPackages: ['@electric-sql/pglite'],
+  // Next's tracing copies sharp's binding but not the libvips it links, so on
+  // Vercel the first import crashes (Wishlist's WIS-156). Ship libvips with the
+  // one route that runs sharp.
+  outputFileTracingIncludes: {
+    '/api/photos': ['./node_modules/@img/sharp-libvips-*/lib/**/*'],
+  },
+  images: {
+    // Photos come from our Vercel Blob store (public, under uploads/), or from
+    // /api/local-uploads in local dev and E2E.
+    remotePatterns: [
+      { protocol: 'https', hostname: '*.public.blob.vercel-storage.com', pathname: '/uploads/**' },
+    ],
+    localPatterns: [{ pathname: '/api/local-uploads/**' }],
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

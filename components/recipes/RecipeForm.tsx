@@ -11,7 +11,9 @@ import { Input, Textarea } from '@/components/ui/Input';
 import { parseIngredientBlock, parseStepBlock } from '@/lib/recipes/parseIngredients';
 import { LIMITS, type FieldErrors, type IngredientLine, type StepLine } from '@/lib/recipes/types';
 import { LineList } from './LineList';
+import { PhotosEditor, releaseUpload } from './PhotosEditor';
 import { TagInput } from './TagInput';
+import type { PhotoView } from '@/lib/photos/data';
 
 /** The form's own state: numbers as typed, lines as edited. */
 export interface RecipeDraft {
@@ -25,6 +27,7 @@ export interface RecipeDraft {
   notes: string;
   sourceUrl: string;
   tags: string[];
+  photos: PhotoView[];
 }
 
 export const EMPTY_DRAFT: RecipeDraft = {
@@ -38,6 +41,7 @@ export const EMPTY_DRAFT: RecipeDraft = {
   notes: '',
   sourceUrl: '',
   tags: [],
+  photos: [],
 };
 
 const newId = () => crypto.randomUUID();
@@ -80,6 +84,8 @@ export function RecipeForm({
   const [pasteTarget, setPasteTarget] = useState<'ingredients' | 'steps' | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const errorRef = useRef<HTMLParagraphElement>(null);
+  // Photos uploaded in this form and not saved yet: handed back if let go.
+  const [fresh] = useState(() => new Set<string>());
   const saving = useRef(false);
 
   const dirty = useMemo(() => JSON.stringify(draft) !== startingPoint, [draft, startingPoint]);
@@ -240,6 +246,13 @@ export function RecipeForm({
           </Field>
         </div>
       </section>
+
+      <PhotosEditor
+        value={draft.photos}
+        onChange={(photos) => set('photos', photos)}
+        fresh={fresh}
+        onUploaded={(id) => fresh.add(id)}
+      />
 
       <section aria-labelledby="ingredients-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -463,6 +476,7 @@ export function RecipeForm({
             </Button>
             <Link
               href={cancelHref as Route}
+              onClick={() => fresh.forEach(releaseUpload)}
               className={buttonClassName({ variant: 'danger', size: 'md' })}
             >
               Discard

@@ -4,7 +4,7 @@ Working instructions for AI agents (and humans) contributing to this repo. This 
 
 ## Project
 
-Cook, a private family cookbook: **Next.js 16 (App Router), React 19, TypeScript (`strict`, keep it green), Tailwind v4**. Package manager is **npm**, Node 24. Path alias `@/*` maps to the repo root. **Postgres with Drizzle ORM** (Neon when deployed, PGlite locally and in tests). **Auth.js v5** magic-link sign-in with database sessions. Vercel Blob arrives with COOK-7.
+Cook, a private family cookbook: **Next.js 16 (App Router), React 19, TypeScript (`strict`, keep it green), Tailwind v4**. Package manager is **npm**, Node 24. Path alias `@/*` maps to the repo root. **Postgres with Drizzle ORM** (Neon when deployed, PGlite locally and in tests). **Auth.js v5** magic-link sign-in with database sessions. **Vercel Blob** for photos, re-encoded with **sharp**.
 
 ## Commands
 
@@ -115,6 +115,7 @@ Labels: one **Type** (Feature / Bug / Improvement / Tech debt — maps to the co
 ### [Backend & platform](docs/agents/backend.md)
 
 - **Security headers** (CSP and friends) live in `next.config.ts`; a new third-party origin is added there deliberately, with a comment.
+- **Photos**: uploads are sniffed by bytes (JPEG/PNG/WebP/AVIF only), decoded with every other libvips loader blocked, re-encoded to WebP without metadata; attached to recipes **by photo id** in the save's transaction (only your own unattached uploads or ones already on the recipe); files freed after commit and on recipe/cookbook delete; Vercel Blob when deployed, `.data/uploads` locally (never the real store). Details: backend.md.
 - **Dependencies**: a PR that changes them runs `npm audit --omit=dev --audit-level=high` by hand; `overrides` are listed with their reason in backend.md.
 - **Database**: every query goes through `getDb()` (`db/client.ts`); schema changes are a generated, committed migration; deployed databases are migrated by the operator before the deploy, never by the build.
 - **Dates** a person picks (cooked on) are calendar dates (`YYYY-MM-DD`), never timestamps.
