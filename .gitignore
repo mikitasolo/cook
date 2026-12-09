@@ -1,0 +1,34 @@
+# dependencies
+/node_modules
+
+# testing
+/coverage
+/test-results/
+/playwright-report/
+/blob-report/
+/e2e/.auth/
+
+# next.js
+/.next/
+/out/
+next-env.d.ts
+*.tsbuildinfo
+
+# local database (PGlite, see README)
+/.data/
+
+# local env files (never commit real secrets), except the placeholder example
+.env*
+!.env.example
+
+# vercel
+.vercel
+
+# per-workspace scratch space for agents (notes, plans, screenshots)
+/.context/
+
+# misc
+.DS_Store
+*.pem
+npm-debug.log*
+.idea
