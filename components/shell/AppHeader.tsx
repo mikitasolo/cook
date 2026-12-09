@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { Logo } from '@/components/Logo';
+import { Search } from 'lucide-react';
+import { Icon } from '@/components/ui/Icon';
 import { AccountMenu } from './AccountMenu';
 
 export function AppHeader({ name }: { name: string }) {
@@ -9,7 +11,17 @@ export function AppHeader({ name }: { name: string }) {
         <Link href="/" className="-mx-1 rounded-md px-1" aria-label="Cook, home">
           <Logo />
         </Link>
-        <AccountMenu name={name} />
+        <div className="flex items-center gap-2">
+          <Link
+            href="/search"
+            aria-label="Search recipes"
+            title="Search recipes"
+            className="inline-flex size-10 items-center justify-center rounded-full text-ink hover:bg-surface-2"
+          >
+            <Icon icon={Search} size="md" />
+          </Link>
+          <AccountMenu name={name} />
+        </div>
       </div>
     </header>
   );

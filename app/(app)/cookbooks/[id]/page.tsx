@@ -4,17 +4,23 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CookbookActions } from '@/components/cookbooks/CookbookActions';
 import { RecipeCard } from '@/components/recipes/RecipeCard';
+import { SortSelect } from '@/components/recipes/SortSelect';
+import { TagChips } from '@/components/recipes/TagChips';
 import { buttonClassName } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { getDb } from '@/db/client';
 import { can, getCookbookAccess } from '@/lib/access';
 import { todayIn } from '@/lib/calendarDate';
-import { listRecipes } from '@/lib/recipes/data';
+import { cookbookTags, listRecipes, parseSort } from '@/lib/recipes/data';
+import { normalizeTag } from '@/lib/recipes/search';
 import { roleLabel } from '@/lib/roleLabel';
 import { getCurrentUser, requireUser } from '@/lib/session';
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tag?: string; sort?: string }>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -23,22 +29,29 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: access ? access.cookbook.name : 'Not found' };
 }
 
-export default async function CookbookPage({ params }: Props) {
+export default async function CookbookPage({ params, searchParams }: Props) {
   const { id } = await params;
+  const query = await searchParams;
   const user = await requireUser(`/cookbooks/${id}`);
   const db = await getDb();
   const access = await getCookbookAccess(db, user.id, id);
   if (!access) notFound();
   const { cookbook, role } = access;
-  const recipes = await listRecipes(db, cookbook.id);
+  const sort = parseSort(query.sort);
+  const tag = query.tag ? normalizeTag(query.tag) : null;
+  const [recipes, tags] = await Promise.all([
+    listRecipes(db, cookbook.id, { tag, sort }),
+    cookbookTags(db, cookbook.id),
+  ]);
+  const filtered = Boolean(tag);
   const currentYear = Number(todayIn('UTC').slice(0, 4));
   const canAdd = can(role, 'editRecipes');
   const addLink = (
     <Link
       href={`/cookbooks/${cookbook.id}/recipes/new` as Route}
-      className={buttonClassName({ size: recipes.length ? 'md' : 'lg' })}
+      className={buttonClassName({ size: recipes.length || filtered ? 'md' : 'lg' })}
     >
-      <Icon icon={Plus} size={recipes.length ? 'sm' : 'md'} />
+      <Icon icon={Plus} size={recipes.length || filtered ? 'sm' : 'md'} />
       Add recipe
     </Link>
   );
@@ -51,7 +64,7 @@ export default async function CookbookPage({ params }: Props) {
           {role !== 'owner' && <p className="mt-2 text-muted">{roleLabel(role)}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {canAdd && recipes.length > 0 && addLink}
+          {canAdd && (recipes.length > 0 || filtered) && addLink}
           <Link
             href={`/cookbooks/${cookbook.id}/people` as Route}
             className={buttonClassName({ variant: 'secondary', size: 'md' })}
@@ -63,14 +76,31 @@ export default async function CookbookPage({ params }: Props) {
         </div>
       </div>
 
+      {(tags.length > 0 || recipes.length > 1) && (
+        <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <TagChips
+            cookbookId={cookbook.id}
+            tags={tags}
+            active={tag}
+            sort={sort}
+            label="Filter by tag"
+          />
+          {recipes.length > 1 && <SortSelect value={sort} />}
+        </div>
+      )}
+
       {recipes.length > 0 ? (
-        <ul className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {recipes.map((recipe) => (
             <li key={recipe.id}>
               <RecipeCard recipe={recipe} currentYear={currentYear} />
             </li>
           ))}
         </ul>
+      ) : filtered ? (
+        <EmptyState icon={CookingPot} title={`Nothing tagged “${tag}”`} className="mt-10">
+          Pick another tag, or tap this one again to see every recipe.
+        </EmptyState>
       ) : (
         <EmptyState
           icon={CookingPot}
