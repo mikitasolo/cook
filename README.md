@@ -4,7 +4,9 @@ A private cookbook for your family: save recipes with their ingredients, steps a
 
 ## Features
 
-Being built. The plan lives in Linear, project **Cook v1** (team Cook).
+- Sign in with a magic link (no passwords); pick the name your family sees on first sign-in
+
+More is being built. The plan lives in Linear, project **Cook v1** (team Cook).
 
 ## Tech stack
 
@@ -12,7 +14,8 @@ Being built. The plan lives in Linear, project **Cook v1** (team Cook).
 - **Tailwind CSS v4**
 - **Vitest** + React Testing Library for unit, component and API tests; **Playwright** (+ axe) for end-to-end
 - **Postgres** with **Drizzle ORM**: Neon (free tier) when deployed, **PGlite** (Postgres in WebAssembly) locally and in tests, so nothing needs Docker
-- Coming with their tickets: **Auth.js** magic-link sign-in (COOK-3), **Vercel Blob** for photos (COOK-7), hosted on **Vercel** (COOK-11)
+- **Auth.js v5** magic-link sign-in with database sessions (Drizzle adapter), email through **Nodemailer**
+- Coming with their tickets: **Vercel Blob** for photos (COOK-7), hosted on **Vercel** (COOK-11)
 
 ## Prerequisites
 
@@ -34,9 +37,15 @@ In an extra git worktree, run `scripts/workspace-setup.sh` from its root instead
 
 `.env.example` lists them; copy it to `.env.local`.
 
-| Variable       | Needed                        | What it is                                                       |
-| -------------- | ----------------------------- | ---------------------------------------------------------------- |
-| `DATABASE_URL` | Deployments; optional locally | Postgres connection string (a Neon branch). Unset → local PGlite |
+| Variable                                                              | Needed                        | What it is                                                                         |
+| --------------------------------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                        | Deployments; optional locally | Postgres connection string (a Neon branch). Unset → local PGlite                   |
+| `AUTH_SECRET`                                                         | Deployments; optional locally | Auth.js signing secret (`openssl rand -base64 32`)                                 |
+| `EMAIL_TRANSPORT`                                                     | No                            | `console` (local default: print emails, send nothing) or `smtp` (deployed default) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE` | With `smtp`                   | The mail server for sign-in emails                                                 |
+| `EMAIL_FROM`                                                          | Deployments                   | Sender, e.g. `Cook <cook@example.com>`                                             |
+
+**Signing in locally**: run `npm run dev`, enter any email on `/sign-in`, and open the link the dev server prints to its terminal.
 
 ## Database
 

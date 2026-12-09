@@ -7,8 +7,11 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import type { Db } from './client';
 import * as schema from './schema';
 
-/** Where local dev keeps its database: per checkout, gitignored. */
-export const LOCAL_DB_DIR = path.join(process.cwd(), '.data', 'pglite');
+/**
+ * Where local dev keeps its database: per checkout, gitignored. `PGLITE_DIR`
+ * points elsewhere (E2E uses a fresh one per run).
+ */
+export const LOCAL_DB_DIR = path.resolve(process.env.PGLITE_DIR || path.join('.data', 'pglite'));
 export const MIGRATIONS_DIR = path.join(process.cwd(), 'db', 'migrations');
 
 /**
