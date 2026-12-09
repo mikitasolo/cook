@@ -4,10 +4,13 @@ import path from 'node:path';
 import { isDeployed } from '@/lib/env';
 
 /**
- * Where photo files live. Vercel Blob when `BLOB_READ_WRITE_TOKEN` is set;
- * otherwise, locally only, a folder served by /api/local-uploads, so local dev
- * and E2E never write to the real store. A deployment without the token fails
- * loudly instead of writing to a disk that disappears.
+ * Where photo files live. Vercel Blob when the store is configured: either
+ * `BLOB_STORE_ID` (what connecting a store to the Vercel project sets; the SDK
+ * then signs in with the deployment's OIDC token) or a `BLOB_READ_WRITE_TOKEN`
+ * (older stores, or a developer pointing at a store by hand). Otherwise, locally
+ * only, a folder served by /api/local-uploads, so local dev and E2E never write
+ * to the real store. A deployment without either fails loudly instead of writing
+ * to a disk that disappears.
  */
 export interface PhotoStorage {
   put(key: string, body: Buffer, contentType: string): Promise<{ url: string }>;
@@ -55,8 +58,12 @@ const localStorage: PhotoStorage = {
   },
 };
 
+function blobConfigured(): boolean {
+  return Boolean(process.env.BLOB_STORE_ID?.trim() || process.env.BLOB_READ_WRITE_TOKEN?.trim());
+}
+
 export function getPhotoStorage(): PhotoStorage {
-  if (process.env.BLOB_READ_WRITE_TOKEN?.trim()) return blobStorage;
-  if (isDeployed()) throw new Error('BLOB_READ_WRITE_TOKEN is not set');
+  if (blobConfigured()) return blobStorage;
+  if (isDeployed()) throw new Error('No Blob store: set BLOB_STORE_ID or BLOB_READ_WRITE_TOKEN');
   return localStorage;
 }

@@ -31,7 +31,7 @@ Tasks live in **Linear** (workspace `mikitasolo`, team **Cook**, keys `COOK-<n>`
 ### Branches
 
 - **`staging`** is the default and integration branch. Every change reaches it through a **PR**, **squash-merged** (the PR title becomes the commit subject, the body its message). **There is no CI on PRs**: the checks run locally (`npm run verify`; the pre-push hook runs its quick subset) and the PR body reports them.
-- **`main` is production.** It only ever **fast-forwards to `staging`** (the release script arrives with COOK-11): never commit to it or open a PR into it.
+- **`main` is production.** It only ever **fast-forwards to `staging`** (`npm run release`, operator only): never commit to it or open a PR into it.
 
 ### Issue statuses
 
