@@ -55,4 +55,19 @@ describe('Vercel Blob storage', () => {
     await expect(storage.remove(['https://x/1'])).resolves.toBeUndefined(); // best-effort
     expect(logged).toHaveBeenCalledWith('Could not delete 1 photo file(s)');
   });
+
+  it('is used when only a store ID is set, as a store connected to the Vercel project does', async () => {
+    vi.stubEnv('BLOB_READ_WRITE_TOKEN', '');
+    vi.stubEnv('BLOB_STORE_ID', 'store_abc');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    blob.put.mockResolvedValue({
+      url: 'https://store.public.blob.vercel-storage.com/uploads/u/y.webp',
+    });
+    const { getPhotoStorage } = await import('@/lib/photos/storage');
+    expect(await getPhotoStorage().put('uploads/u/y.webp', Buffer.from('b'), 'image/webp')).toEqual(
+      {
+        url: 'https://store.public.blob.vercel-storage.com/uploads/u/y.webp',
+      }
+    );
+  });
 });

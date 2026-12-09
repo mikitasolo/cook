@@ -12,6 +12,7 @@ async function local() {
   const dir = await mkdtemp(path.join(tmpdir(), 'cook-uploads-'));
   vi.stubEnv('LOCAL_UPLOADS_DIR', dir);
   vi.stubEnv('BLOB_READ_WRITE_TOKEN', '');
+  vi.stubEnv('BLOB_STORE_ID', '');
   vi.stubEnv('VERCEL_ENV', '');
   const storage = await import('@/lib/photos/storage');
   const route = await import('@/app/api/local-uploads/[...key]/route');
@@ -57,11 +58,12 @@ describe('local photo storage', () => {
     }
   });
 
-  it('is never used on a deployment: no token there is an error, the route is a 404', async () => {
+  it('is never used on a deployment: no Blob store there is an error, the route is a 404', async () => {
     vi.stubEnv('BLOB_READ_WRITE_TOKEN', '');
+    vi.stubEnv('BLOB_STORE_ID', '');
     vi.stubEnv('VERCEL_ENV', 'production');
     const storage = await import('@/lib/photos/storage');
-    expect(() => storage.getPhotoStorage()).toThrow('BLOB_READ_WRITE_TOKEN');
+    expect(() => storage.getPhotoStorage()).toThrow('BLOB_STORE_ID or BLOB_READ_WRITE_TOKEN');
     const route = await import('@/app/api/local-uploads/[...key]/route');
     expect((await get(route, storage.photoKey('u'))).status).toBe(404);
   });

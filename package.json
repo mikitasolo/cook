@@ -19,7 +19,9 @@
     "test:e2e": "playwright test",
     "verify": "node scripts/verify.mjs",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node scripts/db-migrate.mjs"
+    "db:migrate": "node scripts/db-migrate.mjs",
+    "release": "node scripts/release.mjs",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.11.3",

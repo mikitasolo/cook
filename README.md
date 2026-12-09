@@ -23,7 +23,7 @@ More is being built. The plan lives in Linear, project **Cook v1** (team Cook).
 - **Postgres** with **Drizzle ORM**: Neon (free tier) when deployed, **PGlite** (Postgres in WebAssembly) locally and in tests, so nothing needs Docker
 - **Auth.js v5** magic-link sign-in with database sessions (Drizzle adapter), email through **Nodemailer**
 - **Vercel Blob** for photos (a local folder in development), re-encoded with **sharp**
-- Hosted on **Vercel** (COOK-11)
+- Hosted on **Vercel**, Frankfurt (see [Deploying](#deploying))
 
 ## Prerequisites
 
@@ -45,14 +45,14 @@ In an extra git worktree, run `scripts/workspace-setup.sh` from its root instead
 
 `.env.example` lists them; copy it to `.env.local`.
 
-| Variable                                                              | Needed                        | What it is                                                                         |
-| --------------------------------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                        | Deployments; optional locally | Postgres connection string (a Neon branch). Unset → local PGlite                   |
-| `AUTH_SECRET`                                                         | Deployments; optional locally | Auth.js signing secret (`openssl rand -base64 32`)                                 |
-| `EMAIL_TRANSPORT`                                                     | No                            | `console` (local default: print emails, send nothing) or `smtp` (deployed default) |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE` | With `smtp`                   | The mail server for sign-in emails                                                 |
-| `EMAIL_FROM`                                                          | Deployments                   | Sender, e.g. `Cook <cook@example.com>`                                             |
-| `BLOB_READ_WRITE_TOKEN`                                               | Deployments; unset locally    | Vercel Blob store for photos. Unset → `.data/uploads`                              |
+| Variable                                                              | Needed                        | What it is                                                                               |
+| --------------------------------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                        | Deployments; optional locally | Postgres connection string (a Neon branch). Unset → local PGlite                         |
+| `AUTH_SECRET`                                                         | Deployments; optional locally | Auth.js signing secret (`openssl rand -base64 32`)                                       |
+| `EMAIL_TRANSPORT`                                                     | No                            | `console` (local default: print emails, send nothing) or `smtp` (deployed default)       |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE` | With `smtp`                   | The mail server for sign-in emails                                                       |
+| `EMAIL_FROM`                                                          | Deployments                   | Sender, e.g. `Cook <cook@example.com>`                                                   |
+| `BLOB_STORE_ID` or `BLOB_READ_WRITE_TOKEN`                            | Deployments; unset locally    | Vercel Blob store for photos (connecting the store sets the ID). Unset → `.data/uploads` |
 
 **Signing in locally**: run `npm run dev`, enter any email on `/sign-in`, and open the link the dev server prints to its terminal.
 
@@ -78,6 +78,29 @@ Schema lives in `db/schema/`, migrations in `db/migrations/` (SQL, generated, co
 | `npm run test:e2e`    | Playwright against a production build on this checkout's E2E port |
 | `npm run db:generate` | Write a SQL migration from changes in `db/schema/`                |
 | `npm run db:migrate`  | Apply pending migrations to `DATABASE_URL` (or the local PGlite)  |
+| `npm run release`     | Fast-forward `main` to `staging` and tag it (operator only)       |
+| `npm run smoke`       | Read-only checks against a deployment: `npm run smoke -- <url>`   |
+
+## Deploying
+
+Vercel project `cook` (region `fra1`), connected to this repository. `vercel.json` lets only two branches build:
+
+| Branch    | Vercel environment | URL                                     | Database (Neon, Frankfurt) |
+| --------- | ------------------ | --------------------------------------- | -------------------------- |
+| `staging` | Preview            | the Vercel URL for the `staging` branch | Preview branch             |
+| `main`    | Production         | https://cook.mikitasolo.co              | Production branch          |
+
+Environment variables live in Vercel, never in the repo: `DATABASE_URL` (Neon integration), `BLOB_STORE_ID` (Blob store connected to the project), `AUTH_SECRET` (a different value per environment), `SMTP_*` and `EMAIL_FROM` (Wishlist's mail account, sending as `Cook <mikita@mikitasolo.co>`).
+
+**Shipping to staging**: squash-merge a PR into `staging`. If it adds a migration, apply it to the Preview database first (`DATABASE_URL=<preview> npm run db:migrate`). Then `npm run smoke -- <staging URL>`.
+
+**Releasing to production** (operator):
+
+1. Apply any new migrations to the production database: `DATABASE_URL=<production> npm run db:migrate`. Migrations only add; old code keeps working on the new schema.
+2. `npm run release -- --dry-run` to see what ships, then `npm run release`: it fast-forwards `main` to `staging` (never forces) and tags `release-YYYY-MM-DD`.
+3. When Vercel finishes, `npm run smoke -- https://cook.mikitasolo.co`.
+
+**Rolling back**: promote the previous production deployment in Vercel (Deployments → … → Promote). Fix forward on `staging`; never rewrite `main`.
 
 ## Development workflow
 
