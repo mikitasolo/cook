@@ -1,0 +1,58 @@
+import { signIn, uniqueEmail } from './auth';
+import { expect, test } from './fixtures';
+
+test('add a recipe by pasting, cook from it, edit it, delete it', async ({ page }) => {
+  await signIn(page, uniqueEmail('recipes'), 'Olga');
+  await page.getByRole('link', { name: 'My cookbook' }).click();
+  await page.getByRole('link', { name: 'Add recipe' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'New recipe' })).toBeVisible();
+
+  await page.getByRole('textbox', { name: 'Recipe name' }).fill('Syrniki');
+  await page.getByRole('textbox', { name: 'Servings' }).fill('4');
+  await page.getByRole('textbox', { name: 'Cook, min' }).fill('20');
+
+  await page.getByRole('button', { name: 'Paste a list' }).click();
+  await page
+    .getByRole('dialog', { name: 'Paste a list of ingredients' })
+    .getByRole('textbox')
+    .fill('500 g tvorog\n2 eggs\n3 ст. л. муки, просеянной');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Unit, ingredient 3' })).toHaveValue('ст. л.');
+
+  await page.getByRole('button', { name: 'Paste steps' }).click();
+  await page
+    .getByRole('dialog', { name: 'Paste steps' })
+    .getByRole('textbox')
+    .fill('1. Mix everything.\n2. Shape and fry until golden.');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+
+  await page.getByRole('button', { name: 'Save recipe' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Syrniki' })).toBeVisible();
+  await expect(page.getByText('4 people')).toBeVisible();
+
+  const flour = page.getByRole('checkbox', { name: /муки/ });
+  await flour.check();
+  await expect(flour).toBeChecked();
+  await expect(page.getByText('Shape and fry until golden.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Edit' }).click();
+  await page.getByRole('textbox', { name: 'Recipe name' }).fill('Grandma’s syrniki');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Grandma’s syrniki' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'My cookbook' }).click();
+  await expect(page.getByRole('link', { name: 'Grandma’s syrniki' })).toBeVisible();
+  await page.getByRole('link', { name: 'Grandma’s syrniki' }).click();
+
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'Delete recipe' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'My cookbook' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No recipes yet' })).toBeVisible();
+});
+
+test('the home shelf counts recipes', async ({ page }) => {
+  await signIn(page, uniqueEmail('count'), 'Counter');
+  await expect(page.getByRole('listitem').filter({ hasText: 'My cookbook' })).toContainText(
+    '0 recipes'
+  );
+});

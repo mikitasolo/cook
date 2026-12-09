@@ -1,0 +1,152 @@
+import { ChevronLeft, ExternalLink } from 'lucide-react';
+import type { Metadata, Route } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { IngredientChecklist } from '@/components/recipes/IngredientChecklist';
+import { RecipeActions } from '@/components/recipes/RecipeActions';
+import { Icon } from '@/components/ui/Icon';
+import { getDb } from '@/db/client';
+import { can } from '@/lib/access';
+import { plural } from '@/lib/plural';
+import { getRecipeForUser } from '@/lib/recipes/data';
+import { formatMinutes, sourceHost, totalMinutes } from '@/lib/recipes/format';
+import { getCurrentUser, requireUser } from '@/lib/session';
+
+type Props = { params: Promise<{ recipeId: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { recipeId } = await params;
+  const user = await getCurrentUser();
+  const found = user && (await getRecipeForUser(await getDb(), user.id, recipeId));
+  return { title: found ? found.recipe.title : 'Not found' };
+}
+
+export default async function RecipePage({ params }: Props) {
+  const { recipeId } = await params;
+  const user = await requireUser(`/recipes/${recipeId}`);
+  const found = await getRecipeForUser(await getDb(), user.id, recipeId);
+  if (!found) notFound();
+  const { recipe, access } = found;
+
+  const total = totalMinutes(recipe.prepMinutes, recipe.cookMinutes);
+  const facts = [
+    recipe.servings != null && {
+      label: 'Serves',
+      value: plural(recipe.servings, 'person', 'people'),
+    },
+    recipe.prepMinutes != null && { label: 'Prep', value: formatMinutes(recipe.prepMinutes) },
+    recipe.cookMinutes != null && { label: 'Cook', value: formatMinutes(recipe.cookMinutes) },
+    total != null &&
+      recipe.prepMinutes != null &&
+      recipe.cookMinutes != null && {
+        label: 'Total',
+        value: formatMinutes(total),
+      },
+  ].filter((fact): fact is { label: string; value: string } => Boolean(fact));
+
+  let stepNumber = 0;
+  const steps = recipe.steps.map((line) =>
+    line.kind === 'step' ? { ...line, number: ++stepNumber } : line
+  );
+
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+      <Link
+        href={`/cookbooks/${access.cookbook.id}` as Route}
+        className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 text-sm font-medium text-muted hover:text-ink"
+      >
+        <Icon icon={ChevronLeft} size="sm" />
+        {access.cookbook.name}
+      </Link>
+
+      <header className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="max-w-3xl min-w-0">
+          <h1 className="text-3xl [overflow-wrap:anywhere] sm:text-4xl">{recipe.title}</h1>
+          {recipe.description && <p className="mt-3 text-lg text-muted">{recipe.description}</p>}
+        </div>
+        {can(access.role, 'editRecipes') && (
+          <RecipeActions recipeId={recipe.id} title={recipe.title} />
+        )}
+      </header>
+
+      {facts.length > 0 && (
+        <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3 border-y border-line py-4">
+          {facts.map((fact) => (
+            <div key={fact.label}>
+              <dt className="text-xs font-medium tracking-wide text-muted uppercase">
+                {fact.label}
+              </dt>
+              <dd className="mt-0.5 font-serif text-lg font-semibold">{fact.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+        <section aria-labelledby="ingredients" className="lg:sticky lg:top-24 lg:self-start">
+          <h2 id="ingredients" className="mb-4 text-2xl">
+            Ingredients
+          </h2>
+          {recipe.ingredients.length > 0 ? (
+            <IngredientChecklist lines={recipe.ingredients} />
+          ) : (
+            <p className="text-muted">No ingredients listed.</p>
+          )}
+        </section>
+
+        <section aria-labelledby="method">
+          <h2 id="method" className="mb-4 text-2xl">
+            Method
+          </h2>
+          {steps.length > 0 ? (
+            <ol className="space-y-6">
+              {steps.map((line) =>
+                line.kind === 'section' ? (
+                  <li key={line.id} className="pt-2 font-serif text-xl font-semibold">
+                    {line.title}
+                  </li>
+                ) : (
+                  <li key={line.id} className="flex gap-4">
+                    <span
+                      aria-hidden
+                      className="w-7 shrink-0 text-right font-serif text-2xl leading-7 font-semibold text-accent"
+                    >
+                      {line.number}
+                    </span>
+                    <p className="text-lg leading-8 whitespace-pre-line">
+                      <span className="sr-only">Step {line.number}: </span>
+                      {line.text}
+                    </p>
+                  </li>
+                )
+              )}
+            </ol>
+          ) : (
+            <p className="text-muted">No steps yet.</p>
+          )}
+
+          {recipe.notes && (
+            <aside className="mt-10 rounded-xl border border-line bg-surface p-5">
+              <h2 className="mb-2 text-lg">Notes</h2>
+              <p className="whitespace-pre-line text-muted">{recipe.notes}</p>
+            </aside>
+          )}
+          {recipe.sourceUrl && (
+            <p className="mt-6 text-sm text-muted">
+              From{' '}
+              <a
+                href={recipe.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="inline-flex items-center gap-1 font-medium text-accent underline-offset-4 hover:underline"
+              >
+                {sourceHost(recipe.sourceUrl)}
+                <Icon icon={ExternalLink} size="xs" />
+              </a>
+            </p>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}

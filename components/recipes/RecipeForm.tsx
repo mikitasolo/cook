@@ -1,0 +1,539 @@
+'use client';
+
+import { ClipboardPaste, Heading2, Plus } from 'lucide-react';
+import Link from 'next/link';
+import type { Route } from 'next';
+import { useEffect, useMemo, useRef, useState, useTransition, type ClipboardEvent } from 'react';
+import { Button, buttonClassName } from '@/components/ui/Button';
+import { Dialog } from '@/components/ui/Dialog';
+import { Field } from '@/components/ui/Field';
+import { Input, Textarea } from '@/components/ui/Input';
+import { parseIngredientBlock, parseStepBlock } from '@/lib/recipes/parseIngredients';
+import { LIMITS, type FieldErrors, type IngredientLine, type StepLine } from '@/lib/recipes/types';
+import { LineList } from './LineList';
+
+/** The form's own state: numbers as typed, lines as edited. */
+export interface RecipeDraft {
+  title: string;
+  description: string;
+  servings: string;
+  prepMinutes: string;
+  cookMinutes: string;
+  ingredients: IngredientLine[];
+  steps: StepLine[];
+  notes: string;
+  sourceUrl: string;
+}
+
+export const EMPTY_DRAFT: RecipeDraft = {
+  title: '',
+  description: '',
+  servings: '',
+  prepMinutes: '',
+  cookMinutes: '',
+  ingredients: [],
+  steps: [],
+  notes: '',
+  sourceUrl: '',
+};
+
+const newId = () => crypto.randomUUID();
+const blankIngredient = (): IngredientLine => ({
+  kind: 'item',
+  id: newId(),
+  quantity: '',
+  unit: '',
+  name: '',
+  note: '',
+});
+const blankStep = (): StepLine => ({ kind: 'step', id: newId(), text: '' });
+
+interface RecipeFormProps {
+  initial: RecipeDraft;
+  /** Saves and navigates away on success; answers errors otherwise. */
+  onSave: (draft: RecipeDraft) => Promise<{ error: string; fieldErrors?: FieldErrors } | void>;
+  cancelHref: string;
+  submitLabel: string;
+}
+
+export function RecipeForm({ initial, onSave, cancelHref, submitLabel }: RecipeFormProps) {
+  const [draft, setDraft] = useState<RecipeDraft>(() => ({
+    ...initial,
+    ingredients: initial.ingredients.length ? initial.ingredients : [blankIngredient()],
+    steps: initial.steps.length ? initial.steps : [blankStep()],
+  }));
+  const [startingPoint] = useState(() => JSON.stringify(draft));
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const [pasteTarget, setPasteTarget] = useState<'ingredients' | 'steps' | null>(null);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  const saving = useRef(false);
+
+  const dirty = useMemo(() => JSON.stringify(draft) !== startingPoint, [draft, startingPoint]);
+
+  // Leaving the page (reload, close, typed URL) with unsaved changes asks first.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!saving.current) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  const set = <K extends keyof RecipeDraft>(key: K, value: RecipeDraft[K]) =>
+    setDraft((current) => ({ ...current, [key]: value }));
+
+  const updateIngredient = (index: number, patch: Partial<IngredientLine>) =>
+    set(
+      'ingredients',
+      draft.ingredients.map((line, i) =>
+        i === index ? ({ ...line, ...patch } as IngredientLine) : line
+      )
+    );
+  const updateStep = (index: number, patch: Partial<StepLine>) =>
+    set(
+      'steps',
+      draft.steps.map((line, i) => (i === index ? ({ ...line, ...patch } as StepLine) : line))
+    );
+
+  /** Pasting several lines into one ingredient field spreads them over new lines. */
+  const pasteIntoIngredient = (index: number) => (event: ClipboardEvent<HTMLInputElement>) => {
+    const text = event.clipboardData.getData('text');
+    if (!text.includes('\n')) return;
+    event.preventDefault();
+    const parsed = parseIngredientBlock(text, newId);
+    const current = draft.ingredients[index];
+    const replaceCurrent =
+      current.kind === 'item' && !current.name && !current.quantity && !current.unit;
+    const next = [...draft.ingredients];
+    next.splice(index, replaceCurrent ? 1 : 0, ...parsed);
+    set('ingredients', next);
+  };
+
+  const addPasted = (text: string) => {
+    if (pasteTarget === 'ingredients') {
+      const parsed = parseIngredientBlock(text, newId);
+      set('ingredients', [
+        ...draft.ingredients.filter((l) => l.kind === 'section' || l.name || l.quantity),
+        ...parsed,
+      ]);
+    } else if (pasteTarget === 'steps') {
+      const parsed = parseStepBlock(text, newId);
+      set('steps', [
+        ...draft.steps.filter((l) => l.kind === 'section' || l.text.trim()),
+        ...parsed,
+      ]);
+    }
+    setPasteTarget(null);
+  };
+
+  const submit = () => {
+    setFormError(null);
+    setErrors({});
+    saving.current = true;
+    startTransition(async () => {
+      // Blank rows the person never filled in aren't errors: drop them.
+      const result = await onSave({
+        ...draft,
+        ingredients: draft.ingredients.filter(
+          (l) =>
+            l.kind === 'section' ||
+            l.name.trim() ||
+            l.quantity?.trim() ||
+            l.unit?.trim() ||
+            l.note?.trim()
+        ),
+        steps: draft.steps.filter((l) => l.kind === 'section' || l.text.trim()),
+      });
+      saving.current = false;
+      if (result) {
+        setFormError(result.error);
+        setErrors(result.fieldErrors ?? {});
+        requestAnimationFrame(() => errorRef.current?.focus());
+      }
+    });
+  };
+
+  // Steps are numbered within the list, sections not counted.
+  const stepNumbers = draft.steps.reduce<number[]>((numbers, line, i) => {
+    numbers[i] = (i === 0 ? 0 : numbers[i - 1]) + (line.kind === 'step' ? 1 : 0);
+    return numbers;
+  }, []);
+
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+      className="space-y-10"
+    >
+      {formError && (
+        <p
+          ref={errorRef}
+          tabIndex={-1}
+          role="alert"
+          className="rounded-md bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
+        >
+          {formError}
+        </p>
+      )}
+
+      <section className="space-y-4">
+        <Field label="Recipe name" error={errors.title}>
+          <Input
+            value={draft.title}
+            onChange={(e) => set('title', e.target.value)}
+            maxLength={LIMITS.title}
+            placeholder="e.g. Grandma’s borscht"
+            autoFocus={!initial.title}
+            className="font-serif text-lg sm:text-lg"
+          />
+        </Field>
+        <Field label="Short description" help="Optional. What makes it special, when you make it.">
+          <Textarea
+            value={draft.description}
+            onChange={(e) => set('description', e.target.value)}
+            maxLength={LIMITS.description}
+            rows={2}
+          />
+        </Field>
+        <div className="grid grid-cols-3 gap-3">
+          <Field label="Servings" error={errors.servings}>
+            <Input
+              value={draft.servings}
+              onChange={(e) => set('servings', e.target.value)}
+              inputMode="numeric"
+              placeholder="4"
+            />
+          </Field>
+          <Field label="Prep, min" error={errors.prepMinutes}>
+            <Input
+              value={draft.prepMinutes}
+              onChange={(e) => set('prepMinutes', e.target.value)}
+              inputMode="numeric"
+              placeholder="15"
+            />
+          </Field>
+          <Field label="Cook, min" error={errors.cookMinutes}>
+            <Input
+              value={draft.cookMinutes}
+              onChange={(e) => set('cookMinutes', e.target.value)}
+              inputMode="numeric"
+              placeholder="45"
+            />
+          </Field>
+        </div>
+      </section>
+
+      <section aria-labelledby="ingredients-heading" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="ingredients-heading" className="text-xl">
+            Ingredients
+          </h2>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={ClipboardPaste}
+            onClick={() => setPasteTarget('ingredients')}
+          >
+            Paste a list
+          </Button>
+        </div>
+        <LineList
+          lines={draft.ingredients}
+          onChange={(lines) => set('ingredients', lines)}
+          describe={(line, i) =>
+            line.kind === 'section'
+              ? `Section “${line.title || 'untitled'}”`
+              : `Ingredient ${i + 1}`
+          }
+          renderLine={(line, i) =>
+            line.kind === 'section' ? (
+              <SectionInput
+                value={line.title}
+                label={`Section title, line ${i + 1}`}
+                error={errors[`ingredients.${i}.title`]}
+                onChange={(title) => updateIngredient(i, { title })}
+              />
+            ) : (
+              <div className="grid grid-cols-[4.5rem_5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[4.5rem_5.5rem_minmax(0,1fr)_minmax(0,0.8fr)]">
+                <Input
+                  aria-label={`Quantity, ingredient ${i + 1}`}
+                  placeholder={i === 0 ? '200' : undefined}
+                  value={line.quantity ?? ''}
+                  onChange={(e) => updateIngredient(i, { quantity: e.target.value })}
+                  onPaste={pasteIntoIngredient(i)}
+                />
+                <Input
+                  aria-label={`Unit, ingredient ${i + 1}`}
+                  placeholder={i === 0 ? 'g' : undefined}
+                  value={line.unit ?? ''}
+                  onChange={(e) => updateIngredient(i, { unit: e.target.value })}
+                />
+                <Input
+                  aria-label={`Ingredient ${i + 1}`}
+                  aria-invalid={errors[`ingredients.${i}.name`] ? true : undefined}
+                  placeholder={i === 0 ? 'flour' : undefined}
+                  value={line.name}
+                  onChange={(e) => updateIngredient(i, { name: e.target.value })}
+                  onPaste={pasteIntoIngredient(i)}
+                  className={errors[`ingredients.${i}.name`] ? 'border-danger' : undefined}
+                />
+                <Input
+                  aria-label={`Note, ingredient ${i + 1}`}
+                  placeholder={i === 0 ? 'note, e.g. sifted' : 'note'}
+                  value={line.note ?? ''}
+                  onChange={(e) => updateIngredient(i, { note: e.target.value })}
+                  className="col-span-3 sm:col-span-1"
+                />
+              </div>
+            )
+          }
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={Plus}
+            onClick={() => set('ingredients', [...draft.ingredients, blankIngredient()])}
+          >
+            Add ingredient
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={Heading2}
+            onClick={() =>
+              set('ingredients', [
+                ...draft.ingredients,
+                { kind: 'section', id: newId(), title: '' },
+              ])
+            }
+          >
+            Add section
+          </Button>
+        </div>
+      </section>
+
+      <section aria-labelledby="steps-heading" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="steps-heading" className="text-xl">
+            Steps
+          </h2>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={ClipboardPaste}
+            onClick={() => setPasteTarget('steps')}
+          >
+            Paste steps
+          </Button>
+        </div>
+        <LineList
+          lines={draft.steps}
+          onChange={(lines) => set('steps', lines)}
+          describe={(line, i) =>
+            line.kind === 'section'
+              ? `Section “${line.title || 'untitled'}”`
+              : `Step at line ${i + 1}`
+          }
+          renderLine={(line, i) => {
+            if (line.kind === 'section') {
+              return (
+                <SectionInput
+                  value={line.title}
+                  label={`Section title, line ${i + 1}`}
+                  error={errors[`steps.${i}.title`]}
+                  onChange={(title) => updateStep(i, { title })}
+                />
+              );
+            }
+            const stepNumber = stepNumbers[i];
+            return (
+              <div className="flex gap-3">
+                <span
+                  aria-hidden
+                  className="mt-2 w-6 shrink-0 text-right font-serif text-lg font-semibold text-accent"
+                >
+                  {stepNumber}
+                </span>
+                <Textarea
+                  aria-label={`Step ${stepNumber}`}
+                  value={line.text}
+                  onChange={(e) => updateStep(i, { text: e.target.value })}
+                  maxLength={LIMITS.stepText}
+                  rows={2}
+                  placeholder={stepNumber === 1 ? 'Preheat the oven to 180 °C…' : undefined}
+                  className={errors[`steps.${i}.text`] ? 'min-h-16 border-danger' : 'min-h-16'}
+                />
+              </div>
+            );
+          }}
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={Plus}
+            onClick={() => set('steps', [...draft.steps, blankStep()])}
+          >
+            Add step
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={Heading2}
+            onClick={() =>
+              set('steps', [...draft.steps, { kind: 'section', id: newId(), title: '' }])
+            }
+          >
+            Add section
+          </Button>
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <Field label="Notes" help="Tips, swaps, what to do differently next time.">
+          <Textarea
+            value={draft.notes}
+            onChange={(e) => set('notes', e.target.value)}
+            maxLength={LIMITS.notes}
+            rows={3}
+          />
+        </Field>
+        <Field label="Source" help="Optional. Where the recipe came from." error={errors.sourceUrl}>
+          <Input
+            value={draft.sourceUrl}
+            onChange={(e) => set('sourceUrl', e.target.value)}
+            type="url"
+            inputMode="url"
+            placeholder="https://"
+          />
+        </Field>
+      </section>
+
+      <div className="sticky bottom-0 -mx-4 flex justify-end gap-3 border-t border-line bg-paper/90 px-4 py-3 backdrop-blur-md sm:mx-0 sm:rounded-xl sm:border sm:px-4">
+        {dirty ? (
+          <Button variant="ghost" onClick={() => setConfirmLeave(true)} disabled={pending}>
+            Cancel
+          </Button>
+        ) : (
+          <Link href={cancelHref as Route} className={buttonClassName({ variant: 'ghost' })}>
+            Cancel
+          </Link>
+        )}
+        <Button type="submit" pending={pending}>
+          {pending ? 'Saving…' : submitLabel}
+        </Button>
+      </div>
+
+      <PasteDialog target={pasteTarget} onClose={() => setPasteTarget(null)} onAdd={addPasted} />
+      <Dialog
+        open={confirmLeave}
+        onClose={() => setConfirmLeave(false)}
+        title="Discard your changes?"
+        description="What you’ve changed here isn’t saved."
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" size="md" onClick={() => setConfirmLeave(false)} autoFocus>
+              Keep editing
+            </Button>
+            <Link
+              href={cancelHref as Route}
+              className={buttonClassName({ variant: 'danger', size: 'md' })}
+            >
+              Discard
+            </Link>
+          </>
+        }
+      />
+    </form>
+  );
+}
+
+function SectionInput({
+  value,
+  label,
+  error,
+  onChange,
+}: {
+  value: string;
+  label: string;
+  error?: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Input
+      aria-label={label}
+      aria-invalid={error ? true : undefined}
+      placeholder="Section, e.g. For the sauce"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      maxLength={80}
+      className={`font-serif font-semibold ${error ? 'border-danger' : ''}`}
+    />
+  );
+}
+
+function PasteDialog({
+  target,
+  onClose,
+  onAdd,
+}: {
+  target: 'ingredients' | 'steps' | null;
+  onClose: () => void;
+  onAdd: (text: string) => void;
+}) {
+  const [text, setText] = useState('');
+  const close = () => {
+    setText('');
+    onClose();
+  };
+  return (
+    <Dialog
+      open={target !== null}
+      onClose={close}
+      title={target === 'steps' ? 'Paste steps' : 'Paste a list of ingredients'}
+      description={
+        target === 'steps'
+          ? 'Numbered lines or paragraphs each become a step. A line ending in “:” starts a section.'
+          : 'One ingredient per line, like “200 g flour, sifted”. A line ending in “:” starts a section. You can fix anything afterwards.'
+      }
+      footer={
+        <>
+          <Button variant="ghost" size="md" onClick={close}>
+            Cancel
+          </Button>
+          <Button
+            size="md"
+            disabled={!text.trim()}
+            onClick={() => {
+              onAdd(text);
+              setText('');
+            }}
+          >
+            Add
+          </Button>
+        </>
+      }
+    >
+      {target && (
+        <Field label={target === 'steps' ? 'Steps' : 'Ingredients'} hideLabel>
+          <Textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={8}
+            autoFocus
+            className="min-h-48"
+          />
+        </Field>
+      )}
+    </Dialog>
+  );
+}

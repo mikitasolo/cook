@@ -104,6 +104,11 @@ Labels: one **Type** (Feature / Bug / Improvement / Tech debt — maps to the co
 - **Pages** call `requireUser(path)` (`lib/session.ts`): signed out → `/sign-in?next=`, no display name → `/welcome`; server actions re-check with `getCurrentUser()` and authorize themselves. Every `next` goes through `safeNextPath`.
 - **Email** leaves only through `sendEmail` (`lib/email/send.ts`): `console` locally (prints, sends nothing; refused on deployments), `smtp` deployed; a recipient or link is never logged on the smtp path; every user value in a template is escaped.
 
+### [Recipes](docs/agents/recipes.md)
+
+- **One recipe, one cookbook**, opened only through `getRecipeForUser` (null for missing or not shared). Ingredients and steps are ordered JSON line arrays saved whole; **quantities stay text as typed**; everything passes `recipeInputSchema`. Pasted text is parsed by `parseIngredients.ts` and a guess never loses text.
+- **Cards** are the accessible-card pattern: only the title is the link, stretched over the card; meta sits outside it.
+
 ### [Backend & platform](docs/agents/backend.md)
 
 - **Security headers** (CSP and friends) live in `next.config.ts`; a new third-party origin is added there deliberately, with a comment.

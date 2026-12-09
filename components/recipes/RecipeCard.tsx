@@ -1,0 +1,54 @@
+import { Clock } from 'lucide-react';
+import Link from 'next/link';
+import type { Route } from 'next';
+import { Icon } from '@/components/ui/Icon';
+import { cn } from '@/lib/cn';
+import { coverClass } from '@/lib/coverHue';
+import { plural } from '@/lib/plural';
+import type { RecipeSummary } from '@/lib/recipes/data';
+import { formatMinutes, totalMinutes } from '@/lib/recipes/format';
+
+/**
+ * A recipe in a cookbook's grid. Until it has a photo (COOK-7) the image area
+ * is a warm tile with the dish's initial, never a grey box. Only the title is
+ * the link, stretched over the card (see CookbookCard).
+ */
+export function RecipeCard({ recipe }: { recipe: RecipeSummary }) {
+  const total = totalMinutes(recipe.prepMinutes, recipe.cookMinutes);
+  const initial = Array.from(recipe.title.trim())[0]?.toLocaleUpperCase() ?? '';
+
+  return (
+    <div className="group relative flex flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card transition-shadow duration-200 focus-within:shadow-pop hover:shadow-pop">
+      <div
+        aria-hidden
+        className={cn(
+          'relative flex aspect-[4/3] items-center justify-center',
+          coverClass(recipe.id)
+        )}
+      >
+        <span className="font-serif text-6xl font-semibold text-ink/15">{initial}</span>
+      </div>
+      <div className="flex flex-1 flex-col p-4">
+        <h3 className="text-lg leading-snug [overflow-wrap:anywhere]">
+          <Link
+            href={`/recipes/${recipe.id}` as Route}
+            className="outline-hidden after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
+          >
+            {recipe.title}
+          </Link>
+        </h3>
+        <p className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-2 text-sm text-muted">
+          {total != null && (
+            <span className="inline-flex items-center gap-1">
+              <Icon icon={Clock} size="sm" />
+              {formatMinutes(total)}
+            </span>
+          )}
+          {recipe.ingredientCount > 0 && (
+            <span>{plural(recipe.ingredientCount, 'ingredient')}</span>
+          )}
+        </p>
+      </div>
+    </div>
+  );
+}
