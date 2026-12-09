@@ -7,7 +7,8 @@
 - **New accounts** are created by the adapter on the first verified sign-in and land on `/welcome` (`pages.newUser`) to set a display name; `requireUser` also sends anyone without one there.
 - **Redirect targets** (`next`, Auth.js's `callbackUrl`) go through `safeNextPath` (`lib/safeRedirect.ts`): a path on this site or `/`.
 - **`AUTH_SECRET`** is required when deployed; locally a fixed development secret stands in (`lib/env.ts`).
-- **Not yet**: rate limiting and a bot check on the sign-in form (COOK-21).
+- **The only way a link is sent** is that action: Auth.js's own `POST /api/auth/signin/nodemailer` answers 404 (`app/api/auth/[...nextauth]/route.ts`; the action calls Auth.js directly, not through the route). In order, so a refused request sends nothing: the address, then the **Turnstile** token (`lib/turnstile.ts`), then the **rate limits** per IP and per address (`signInIp`, `signInEmail`, fail-closed; see backend.md).
+- **Turnstile** (`TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY`, both or neither; off locally and in E2E): the widget (`components/TurnstileWidget.tsx`, invisible unless Cloudflare wants a click) hands the form a token at submit; the action checks it with `siteverify`, and that it was solved for the `sign-in` action. A token Cloudflare refuses, a missing one included, is refused (the form then says to finish the check, or, when Cloudflare's script was blocked, to allow `challenges.cloudflare.com`, and loads it again); when Cloudflare gives no verdict (down, slow, our secret wrong) sign-in goes ahead and the limits are the backstop. A failed try resets the widget (tokens are single-use). Logs carry outcomes and error codes, never the token or IP.
 
 ## Pages and actions
 

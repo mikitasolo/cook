@@ -7,9 +7,15 @@ const isDev = process.env.NODE_ENV !== 'production';
 // still closes clickjacking (frame-ancestors), plugin injection (object-src),
 // <base> hijacking (base-uri) and off-site form posts (form-action). Dev also
 // needs 'unsafe-eval' (React refresh) and a websocket (HMR).
+//
+// Cloudflare Turnstile, the sign-in bot check (components/TurnstileWidget.tsx),
+// loads its script from challenges.cloudflare.com and draws its check in an
+// iframe from there: allowed for scripts and frames, nothing else.
+const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
+  `script-src 'self' 'unsafe-inline' ${TURNSTILE_ORIGIN}${isDev ? " 'unsafe-eval'" : ''}`,
+  `frame-src 'self' ${TURNSTILE_ORIGIN}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",

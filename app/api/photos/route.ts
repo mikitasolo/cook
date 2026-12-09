@@ -2,6 +2,7 @@ import { getDb } from '@/db/client';
 import { addUploadedPhoto, USER_PHOTO_QUOTA_BYTES, usedPhotoBytes } from '@/lib/photos/data';
 import { MAX_UPLOAD_BYTES, PhotoRejected, processPhoto } from '@/lib/photos/process';
 import { getPhotoStorage, photoKey } from '@/lib/photos/storage';
+import { rateLimit, retryAfterText, tooManyRequests, userKey } from '@/lib/rateLimit';
 import { getCurrentUser } from '@/lib/session';
 
 export const runtime = 'nodejs';
@@ -16,6 +17,14 @@ const NOT_A_PHOTO = 'That file isn’t a photo we can use. Try a JPEG, PNG, WebP
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: 'Sign in to upload photos.' }, { status: 401 });
+
+  const limited = await rateLimit('upload', userKey(user.id));
+  if (!limited.ok) {
+    return tooManyRequests(
+      limited,
+      `That’s a lot of photos at once. Try again ${retryAfterText(limited.retryAfterSeconds)}.`
+    );
+  }
 
   const declared = Number(request.headers.get('content-length') ?? 0);
   if (declared > MAX_UPLOAD_BYTES + 64 * 1024) {

@@ -6,12 +6,14 @@ import { redirect } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { getCookbookAccess } from '@/lib/access';
 import { joinWithInvite, resolveInvite } from '@/lib/invites';
+import { rateLimit, retryAfterText, userKey } from '@/lib/rateLimit';
 import { getCurrentUser } from '@/lib/session';
 import type { MemberRole } from '@/db/schema';
 
 export type InvitePreview =
   | { status: 'signed-out' }
   | { status: 'invalid' }
+  | { status: 'busy'; message: string }
   | { status: 'already-in'; cookbookId: string; cookbookName: string }
   | { status: 'ok'; cookbookName: string; inviterName: string | null; role: MemberRole };
 
@@ -23,6 +25,8 @@ export type InvitePreview =
 export async function previewInviteAction(token: string): Promise<InvitePreview> {
   const user = await getCurrentUser();
   if (!user) return { status: 'signed-out' };
+  const limited = await rateLimit('inviteJoin', userKey(user.id));
+  if (!limited.ok) return { status: 'busy', message: busyMessage(limited.retryAfterSeconds) };
   const db = await getDb();
   const invite = await resolveInvite(db, token);
   if (!invite) return { status: 'invalid' };
@@ -45,10 +49,17 @@ export async function previewInviteAction(token: string): Promise<InvitePreview>
 export async function acceptInviteAction(token: string): Promise<{ error: string }> {
   const user = await getCurrentUser();
   if (!user) redirect('/sign-in?next=%2Fjoin');
+  const limited = await rateLimit('inviteJoin', userKey(user.id));
+  if (!limited.ok) return { error: busyMessage(limited.retryAfterSeconds) };
   const db = await getDb();
   const invite = await resolveInvite(db, token);
   if (!invite) return { error: 'This invite link doesn’t work any more. Ask for a new one.' };
   await joinWithInvite(db, invite, user.id);
   revalidatePath('/');
   redirect(`/cookbooks/${invite.cookbookId}` as Route);
+}
+
+/** Opening and joining are limited per person (`inviteJoin`), before any lookup. */
+function busyMessage(retryAfterSeconds: number): string {
+  return `You’ve opened a lot of invite links. Try again ${retryAfterText(retryAfterSeconds)}.`;
 }
