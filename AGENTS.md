@@ -1,0 +1,117 @@
+# AGENTS.md
+
+Working instructions for AI agents (and humans) contributing to this repo. This file is the core and stays short: the full rules live in the topic files under [`docs/agents/`](docs/agents/), indexed under [Rules by topic](#rules-by-topic). **Before you change code in an area, read its topic file**: the one-line summaries here aren't the whole rule.
+
+## Project
+
+Cook, a private family cookbook: **Next.js 16 (App Router), React 19, TypeScript (`strict`, keep it green), Tailwind v4**. Package manager is **npm**, Node 24. Path alias `@/*` maps to the repo root. Postgres (Neon) with Drizzle, Auth.js magic-link sign-in and Vercel Blob arrive with COOK-2, COOK-3 and COOK-7.
+
+## Commands
+
+```bash
+npm ci               # install deps (scripts/workspace-setup.sh runs this for you)
+npm run dev          # local dev server, on this checkout's own port (scripts/dev-port.mjs: 3500 in the main checkout)
+npm run verify       # every must-pass check below, in order, stopping at the first failure; `-- --quick` is the pre-push subset
+npm run lint         # eslint — must pass before done
+npm run format:check # prettier --check — must pass before done (npm run format fixes it)
+npx tsc --noEmit     # typecheck — must pass before done
+npm run test:cov     # full Vitest suite + the coverage floor in vitest.config.mts — must pass before done
+npm run build        # production build — must pass before done
+npm run test:e2e     # Playwright end-to-end suite against a production build
+npm run test:watch   # watch mode
+npm test             # the Vitest suite without coverage
+```
+
+## How work flows
+
+Tasks live in **Linear** (workspace `mikitasolo`, team **Cook**, keys `COOK-<n>`, project **Cook v1** with milestones **Core** and **Additional**). Each issue is worked in its own **git worktree** + branch cut from `origin/staging`, under `~/orca/workspaces/cook/`, usually by an AI agent. The human **operator** sets priorities, answers product questions and releases.
+
+### Branches
+
+- **`staging`** is the default and integration branch. Every change reaches it through a **PR**, **squash-merged** (the PR title becomes the commit subject, the body its message). **There is no CI on PRs**: the checks run locally (`npm run verify`; the pre-push hook runs its quick subset) and the PR body reports them.
+- **`main` is production.** It only ever **fast-forwards to `staging`** (the release script arrives with COOK-11): never commit to it or open a PR into it.
+
+### Issue statuses
+
+| Status      | Meaning                                         | Moved by                          |
+| ----------- | ----------------------------------------------- | --------------------------------- |
+| Backlog     | Idea, or not specified well enough to build yet | operator / lead agent             |
+| Todo        | Spec is ready — an agent can take it            | operator / lead agent             |
+| In Progress | Being worked in a workspace                     | the agent, when it starts         |
+| In Review   | PR is open                                      | the agent (or GitHub integration) |
+| On Staging  | Squash-merged into `staging`, not yet released  | whoever merges                    |
+| Done        | Released to production                          | the release                       |
+| Canceled    | Won't do                                        | operator                          |
+
+Labels: one **Type** (Feature / Bug / Improvement / Tech debt — maps to the commit prefix) and one **Area** (Infra & CI, Auth & accounts, Recipes, Cookbooks & sharing, Cooking log, Design system) per issue. The project description holds the product decisions and domain notes: read it before starting an issue.
+
+### Agent lifecycle for an issue
+
+1. **Read the issue** through the Linear MCP server: description, comments, and the project description. If the acceptance criteria are missing or ambiguous, especially near the domain invariants, **ask before writing code**. Don't guess at product decisions.
+2. **Move the issue to In Progress.**
+3. **Stay in your workspace branch.** Never check out, commit to, or push `staging` or `main`.
+4. **Implement with tests** (see Testing policy), after reading the topic files for the areas you touch. Stay in scope: an unrelated bug or idea becomes a **new Linear issue in Backlog** (linked from the PR).
+5. **Verify**: `npm run verify`, plus `npm run test:e2e` if you touched a flow the E2E tests cover.
+6. **Review your own diff** (`git diff origin/staging...`) as a skeptical reviewer: correctness, the domain invariants, missing tests, leftover debug code, docs the change makes stale. Fix what you find.
+7. **Commit, push your branch, open a PR into `staging`** (`gh pr create --base staging`), following the rules below.
+8. **Report the checks in the PR body**: which ran on the final commit and their results. Nothing else stops a red PR being merged.
+9. **Hand off**: the PR link, what changed, how you verified it, and anything the operator must do by hand (env vars, migrations, dashboard config).
+
+**Operator-only**: releasing to `main`, running a migration against a deployed database, changing env vars or secrets in Vercel/Neon/GitHub. A PR that needs one of these says so under "Manual steps" and isn't merged until the operator has seen it.
+
+### Pull requests & commit messages
+
+- **Conventional-commit prefix** in the PR title: `feat:` `fix:` `perf:` `refactor:` `docs:` `test:` `build:` `ci:` `chore:`.
+- **Imperative, specific subject** that stands alone: `feat: log a cook with a rating and notes`, not `feat: cook log` or `fix: review comments`.
+- **No issue ID in the title.** Put `Closes COOK-<n>` in the **body**, or `Part of COOK-<n>` for a PR that doesn't finish the issue.
+- **The body becomes the squash commit's message**: explain _why_, plus what a future reader would otherwise reconstruct. Follow `.github/pull_request_template.md`.
+- **One issue, one PR, one coherent change.**
+
+### Parallel workspaces
+
+- **Ports**: each worktree gets its own dev / E2E pair from its path (`scripts/dev-port.mjs`, 4000–4799; the main checkout keeps 3500 / 3600, clear of Wishlist's 3000–3999). Never hard-code a port.
+- **Conflicts**: other PRs touch `README.md` / `AGENTS.md` / `docs/agents/` too. Rebase onto `origin/staging` and force-push **your own branch** with `--force-with-lease`; don't merge `staging` into it.
+- **A real install in every worktree** (`npm ci`, which setup runs): `next build` and E2E need it.
+- **Never print, commit, or expose secrets** (`.env*`), and never use a deployed environment's credentials locally.
+
+## Testing policy (required)
+
+**Add or update tests for every change that touches logic — no exceptions for "small" fixes.** Access control (who can open, edit or delete a cookbook, recipe or log entry) must always be covered.
+
+- **New pure logic** (`lib/**`, validation schemas) → a unit test.
+- **New/changed interactive component behaviour** (conditional rendering, state, optimistic updates) → a component test. Skip purely presentational markup.
+- **New/changed API route or server action with authorization or business rules** → an API test against an in-memory database, one case per role.
+- **Every bug you fix** → a regression test tagged with a `// regression:` comment citing the cause.
+
+### Test layout & harness
+
+- `test/unit/**` — pure functions and schemas (node env, no DB).
+- `test/components/**` — React Testing Library; **`// @vitest-environment jsdom`** as the first line.
+- `test/api/**` — route handlers and server actions against the database (harness arrives with COOK-2).
+- `e2e/**` — Playwright, against a production build (`webServer` in `playwright.config.ts`). Specs are `*.public.spec.ts` (signed out) or `*.authed.spec.ts`. Every spec imports `test` / `expect` from `e2e/fixtures.ts`, never `@playwright/test` (ESLint enforces): that `test` fails a spec on any uncaught page error or unallowed `console.error`. Keep E2E to a few resilient smoke tests per flow.
+
+## Rules by topic
+
+### [Domain invariants](docs/agents/invariants.md) — correctness and privacy rules; never regress them
+
+- **Access** to a cookbook and everything in it is decided in one place, as owner / editor / viewer / none; a cookbook you can't open is the same 404 whatever the reason.
+- **Never expose a user's email** to anyone else; people are named by display name.
+
+### [Backend & platform](docs/agents/backend.md)
+
+- **Security headers** (CSP and friends) live in `next.config.ts`; a new third-party origin is added there deliberately, with a comment.
+- **Dates** a person picks (cooked on) are calendar dates (`YYYY-MM-DD`), never timestamps.
+
+### [UI & design](docs/agents/ui.md)
+
+- Sentence case, "…" only on pending labels, visible keyboard focus everywhere, mobile-first.
+
+## Keep docs current
+
+When a change affects how the project is set up, run, or structured, update the docs in the **same** change — stale docs are worse than none:
+
+- New/changed/removed **env var** → `README.md` and `.env.example`.
+- New/removed **npm script**, dependency, or tech-stack change → `README.md`.
+- New or removed user-facing **feature** → the README feature list.
+- New or changed **convention, invariant, or workflow** → the topic file in `docs/agents/` it belongs to, plus its one-line entry under Rules by topic here. **Keep this file lean**: detail goes in the topic files.
+- **Deferred ideas and follow-ups** go to Linear (Backlog), not into a file in the repo.

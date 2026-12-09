@@ -1,0 +1,9 @@
+@import 'tailwindcss';
+
+/* Placeholder base. The design system (tokens, type, colour, dark theme)
+   arrives in COOK-4 and replaces this. */
+@layer base {
+  html {
+    color-scheme: light;
+  }
+}
