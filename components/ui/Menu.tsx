@@ -131,7 +131,7 @@ export function Menu({
       {open && (
         <div
           className={cn(
-            'border-line bg-surface shadow-pop absolute top-full z-30 mt-2 min-w-56 rounded-lg border p-1.5',
+            'absolute top-full z-30 mt-2 min-w-56 rounded-lg border border-line bg-surface p-1.5 shadow-pop',
             align === 'end' ? 'right-0' : 'left-0'
           )}
         >
@@ -139,14 +139,14 @@ export function Menu({
           <div id={menuId} role="menu" aria-label={label} onKeyDown={onMenuKeyDown}>
             {entries.map((entry, index) => {
               if (entry.kind === 'separator') {
-                return <div key={index} role="separator" className="bg-line my-1.5 h-px" />;
+                return <div key={index} role="separator" className="my-1.5 h-px bg-line" />;
               }
               if (entry.kind === 'label') {
                 return (
                   <div
                     key={index}
                     role="presentation"
-                    className="text-muted px-3 pt-2 pb-1 text-xs font-medium"
+                    className="px-3 pt-2 pb-1 text-xs font-medium text-muted"
                   >
                     {entry.label}
                   </div>

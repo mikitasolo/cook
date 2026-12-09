@@ -89,14 +89,14 @@ Labels: one **Type** (Feature / Bug / Improvement / Tech debt — maps to the co
 
 - `test/unit/**` — pure functions and schemas (node env, no DB).
 - `test/components/**` — React Testing Library; **`// @vitest-environment jsdom`** as the first line.
-- `test/api/**` — route handlers and server actions against a real database: an in-memory PGlite per file, migrated, emptied before each test (`test/db.ts`). Start the file with `vi.mock('@/db/client', async () => (await import('../db')).mockDbClient());` and call `setupTestDb()`; read and seed through `testDb()`. `server-only` is stubbed for Vitest.
+- `test/api/**` — route handlers and server actions against a real database (`test/api/seed.ts`: `seedFamily()` makes a cookbook with an owner, editor, viewer and a stranger): an in-memory PGlite per file, migrated, emptied before each test (`test/db.ts`). Start the file with `vi.mock('@/db/client', async () => (await import('../db')).mockDbClient());` and call `setupTestDb()`; read and seed through `testDb()`. `server-only` is stubbed for Vitest.
 - `e2e/**` — Playwright, against a production build (`webServer` in `playwright.config.ts`) with a fresh PGlite database per run in `.data/e2e`; the console email transport also writes each email to `.data/e2e/outbox`, and `e2e/outbox.ts` reads the last sign-in link, so a spec signs in through the real magic-link flow. Specs are `*.public.spec.ts` (signed out) or `*.authed.spec.ts`. Every spec imports `test` / `expect` from `e2e/fixtures.ts`, never `@playwright/test` (ESLint enforces): that `test` fails a spec on any uncaught page error or unallowed `console.error`. Keep E2E to a few resilient smoke tests per flow.
 
 ## Rules by topic
 
 ### [Domain invariants](docs/agents/invariants.md) — correctness and privacy rules; never regress them
 
-- **Access** to a cookbook and everything in it is decided in one place, as owner / editor / viewer / none; a cookbook you can't open is the same 404 whatever the reason.
+- **Access** to a cookbook and everything in it is decided only by `lib/access.ts` (`getCookbookAccess`, `can`, `authorizeCookbook`): owner / editor / viewer / none, four actions. One owner by construction (`cookbooks.owner_id`); members are editors or viewers. Can't open it → the same 404 / message as missing. Every server action authorizes itself and has a test per role. Child tables cascade on cookbook delete.
 - **Never expose a user's email** to anyone else; people are named by display name. The session is `sessionPayload`'s allowlist (id, name, image), never the email.
 
 ### [Auth & email](docs/agents/auth.md)
@@ -115,6 +115,7 @@ Labels: one **Type** (Feature / Bug / Improvement / Tech debt — maps to the co
 
 - **A cookbook, not a dashboard**: colour only through tokens (`bg-surface`, `text-muted`, `text-accent`…), never raw palette classes; both themes AA-checked by `test/unit/contrast.test.ts`; Literata for titles, Onest for UI (both Cyrillic); the type scale only.
 - **Shared kit only** (`components/ui/`: `Button`, `IconButton`, `Field` + `Input`/`Textarea`/`Select`, `Dialog` on native `<dialog>`, `Menu`, `EmptyState`, `Skeleton`, `Toast`, `Icon` from Lucide in four sizes); see it all on `/dev/ui` (local only).
+- **Avatar initials** are drawn by CSS (`content: attr(data-initials)`), so the account button's name stays "Account" (axe label-in-name).
 - **Layout**: signed-in pages under `app/(app)/` (header + account menu), sign-in/welcome under `app/(auth)/`; mobile-first; sentence case, "…" only on pending labels; visible focus everywhere; new screens get an axe scan in `e2e/a11y.public.spec.ts`.
 
 ## Keep docs current

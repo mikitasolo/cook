@@ -44,13 +44,13 @@ export function Field({ label, help, error, hideLabel, className, children }: Fi
           {label}
         </label>
         {help && (
-          <p id={helpId} className="text-muted -mt-0.5 mb-2 text-sm">
+          <p id={helpId} className="-mt-0.5 mb-2 text-sm text-muted">
             {help}
           </p>
         )}
         {children}
         {error && (
-          <p id={errorId} className="text-danger mt-1.5 text-sm font-medium">
+          <p id={errorId} className="mt-1.5 text-sm font-medium text-danger">
             {error}
           </p>
         )}

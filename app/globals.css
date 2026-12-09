@@ -34,6 +34,14 @@
   --star: #d99a1e;
   --ring: #a84a22;
   --shadow-color: 32 24 18;
+
+  /* Cookbook covers: six muted cloth colours, picked per cookbook (lib/coverHue.ts). */
+  --cover-1: #dde4cf;
+  --cover-2: #f0d6c6;
+  --cover-3: #efdfb4;
+  --cover-4: #ecdde6;
+  --cover-5: #d3dfe3;
+  --cover-6: #e8dcc6;
 }
 
 [data-theme='dark'] {
@@ -56,6 +64,13 @@
   --star: #f0b64a;
   --ring: #e8915f;
   --shadow-color: 0 0 0;
+
+  --cover-1: #2e3828;
+  --cover-2: #43291e;
+  --cover-3: #43371c;
+  --cover-4: #3a2a35;
+  --cover-5: #24333a;
+  --cover-6: #3a3126;
 }
 
 @theme inline {
@@ -80,6 +95,12 @@
   --color-danger-soft: var(--danger-soft);
   --color-star: var(--star);
   --color-ring: var(--ring);
+  --color-cover-1: var(--cover-1);
+  --color-cover-2: var(--cover-2);
+  --color-cover-3: var(--cover-3);
+  --color-cover-4: var(--cover-4);
+  --color-cover-5: var(--cover-5);
+  --color-cover-6: var(--cover-6);
 }
 
 @theme {

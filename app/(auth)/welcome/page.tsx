@@ -19,7 +19,7 @@ export default async function WelcomePage({
   return (
     <>
       <h1 className="text-2xl">Welcome to Cook</h1>
-      <p className="text-muted mt-1.5 mb-6">One thing before you start.</p>
+      <p className="mt-1.5 mb-6 text-muted">One thing before you start.</p>
       <WelcomeForm next={next} defaultName={user.name ?? ''} />
     </>
   );

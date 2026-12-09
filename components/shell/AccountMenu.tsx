@@ -7,6 +7,21 @@ import { Menu } from '@/components/ui/Menu';
 import { initials } from '@/lib/initials';
 import { useTheme } from './useTheme';
 
+/**
+ * The initials, drawn by CSS rather than as text: the button's accessible name
+ * is "Account", and visible text that isn't part of it would fail WCAG's
+ * "label in name" (axe: label-content-name-mismatch).
+ */
+function Avatar({ initials: letters }: { initials: string }) {
+  return (
+    <span
+      aria-hidden
+      data-initials={letters}
+      className="after:text-sm after:font-semibold after:content-[attr(data-initials)]"
+    />
+  );
+}
+
 export function AccountMenu({ name }: { name: string }) {
   const { choice, setChoice } = useTheme();
   const [, startTransition] = useTransition();
@@ -15,10 +30,10 @@ export function AccountMenu({ name }: { name: string }) {
     <Menu
       label="Account"
       triggerClassName="inline-flex size-10 items-center justify-center rounded-full bg-accent-soft text-sm font-semibold text-accent hover:ring-2 hover:ring-accent/25"
-      trigger={<span aria-hidden>{initials(name)}</span>}
+      trigger={<Avatar initials={initials(name)} />}
       header={
         <>
-          <p className="text-muted text-xs">Signed in as</p>
+          <p className="text-xs text-muted">Signed in as</p>
           <p className="truncate font-medium">{name}</p>
         </>
       }

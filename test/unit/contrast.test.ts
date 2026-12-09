@@ -46,6 +46,10 @@ const TEXT_PAIRS: [string, string][] = [
   ['danger', 'surface'],
   ['danger', 'danger-soft'],
   ['accent-ink', 'danger'],
+  ...[1, 2, 3, 4, 5, 6].flatMap((n): [string, string][] => [
+    ['ink', `cover-${n}`],
+    ['muted', `cover-${n}`],
+  ]),
 ];
 
 describe.each([

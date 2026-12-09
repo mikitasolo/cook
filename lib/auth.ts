@@ -4,6 +4,7 @@ import NextAuth from 'next-auth';
 import Nodemailer from 'next-auth/providers/nodemailer';
 import { getDb } from '@/db/client';
 import { accounts, sessions, users, verificationTokens } from '@/db/schema';
+import { createDefaultCookbook } from '@/lib/cookbooks';
 import { authSecret } from '@/lib/env';
 import { sendEmail } from '@/lib/email/send';
 import { signInEmail } from '@/lib/email/signInEmail';
@@ -44,6 +45,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => ({
     // never the email.
     session({ session, user }) {
       return sessionPayload(user, session.expires);
+    },
+  },
+  events: {
+    // A new account starts with one cookbook. If this fails the account still
+    // works: home offers to create one.
+    async createUser({ user }) {
+      if (user.id) await createDefaultCookbook(await getDb(), user.id);
     },
   },
   pages: {

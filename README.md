@@ -5,6 +5,7 @@ A private cookbook for your family: save recipes with their ingredients, steps a
 ## Features
 
 - Sign in with a magic link (no passwords); pick the name your family sees on first sign-in
+- Cookbooks: start with one, make more, rename, delete (typing the name to confirm); see the ones shared with you
 - Light, dark or system theme
 
 More is being built. The plan lives in Linear, project **Cook v1** (team Cook).
