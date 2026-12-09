@@ -17,10 +17,10 @@ export default async function WelcomePage({
   if (!user) redirect(`/sign-in?next=${encodeURIComponent('/welcome')}`);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-6 py-16">
-      <h1 className="text-3xl font-semibold tracking-tight">Welcome to Cook</h1>
-      <p className="mt-2 mb-8">One thing before you start.</p>
+    <>
+      <h1 className="text-2xl">Welcome to Cook</h1>
+      <p className="text-muted mt-1.5 mb-6">One thing before you start.</p>
       <WelcomeForm next={next} defaultName={user.name ?? ''} />
-    </main>
+    </>
   );
 }

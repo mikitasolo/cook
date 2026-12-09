@@ -1,9 +1,186 @@
 @import 'tailwindcss';
 
-/* Placeholder base. The design system (tokens, type, colour, dark theme)
-   arrives in COOK-4 and replaces this. */
+/*
+ * Cook's design tokens. The look: a well-used cookbook, not a dashboard.
+ * Warm paper, espresso ink, one paprika accent, saffron for ratings, herb
+ * green for success. Rules for using them: docs/agents/ui.md.
+ *
+ * Every colour is a CSS variable with a light and a dark value; components use
+ * the Tailwind names (`bg-surface`, `text-muted`, `border-line`…), never a raw
+ * palette class. test/unit/contrast.test.ts checks text pairs against WCAG AA
+ * in both themes.
+ */
+
+/* Dark theme follows data-theme on <html>, set before paint (app/layout.tsx). */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+:root {
+  --paper: #f7f2ea;
+  --surface: #fffcf7;
+  --surface-2: #f0e9de;
+  --line: #e3d8c7;
+  --line-strong: #cbbba4;
+  --ink: #2a2320;
+  --muted: #6b5e54;
+  --accent: #a84a22;
+  --accent-hover: #8f3d1a;
+  --accent-ink: #fffaf4;
+  --accent-soft: #f4e1d4;
+  --success: #3f6a2e;
+  --success-soft: #e3ecd9;
+  --danger: #b0261b;
+  --danger-hover: #951f16;
+  --danger-soft: #f7dfdb;
+  --star: #d99a1e;
+  --ring: #a84a22;
+  --shadow-color: 32 24 18;
+}
+
+[data-theme='dark'] {
+  --paper: #17130f;
+  --surface: #211c17;
+  --surface-2: #2b251f;
+  --line: #3a322a;
+  --line-strong: #54493e;
+  --ink: #f3ece2;
+  --muted: #b6a999;
+  --accent: #e8915f;
+  --accent-hover: #f1a77b;
+  --accent-ink: #1d130d;
+  --accent-soft: #3d2619;
+  --success: #9cc583;
+  --success-soft: #26331d;
+  --danger: #f08a7e;
+  --danger-hover: #f5a59b;
+  --danger-soft: #3f1d19;
+  --star: #f0b64a;
+  --ring: #e8915f;
+  --shadow-color: 0 0 0;
+}
+
+@theme inline {
+  --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-literata), ui-serif, Georgia, serif;
+
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-soft: var(--danger-soft);
+  --color-star: var(--star);
+  --color-ring: var(--ring);
+}
+
+@theme {
+  /* Type scale (rem, with line heights): the only sizes in use. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.875rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.25rem;
+  --text-3xl: 2.25rem;
+  --text-3xl--line-height: 2.625rem;
+  --text-4xl: 3rem;
+  --text-4xl--line-height: 3.375rem;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.25rem;
+
+  --shadow-card:
+    0 1px 2px rgb(var(--shadow-color) / 0.06), 0 2px 8px rgb(var(--shadow-color) / 0.05);
+  --shadow-pop:
+    0 4px 12px rgb(var(--shadow-color) / 0.1), 0 16px 40px rgb(var(--shadow-color) / 0.14);
+
+  --animate-skeleton: skeleton 1.6s ease-in-out infinite;
+  --animate-toast-in: toast-in 180ms ease-out;
+
+  @keyframes skeleton {
+    50% {
+      opacity: 0.55;
+    }
+  }
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+}
+
 @layer base {
-  html {
+  :root {
     color-scheme: light;
+  }
+  [data-theme='dark'] {
+    color-scheme: dark;
+  }
+
+  html {
+    background: var(--paper);
+    color: var(--ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Every control shows focus: a 2px ring that follows its radius. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+  }
+
+  dialog::backdrop {
+    background: rgb(20 14 10 / 0.45);
+    backdrop-filter: blur(2px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
