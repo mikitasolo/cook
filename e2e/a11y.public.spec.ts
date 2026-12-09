@@ -31,7 +31,7 @@ async function expectNoSeriousViolations(page: Page) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`signed-in home and a cookbook have no serious accessibility violations (${theme})`, async ({
+  test(`signed-in home, a cookbook, the recipe form and a recipe have no serious accessibility violations (${theme})`, async ({
     page,
   }) => {
     await page.addInitScript((value) => localStorage.setItem('cook-theme', value), theme);
@@ -42,6 +42,13 @@ for (const theme of ['light', 'dark'] as const) {
     await page.keyboard.press('Escape');
     await page.getByRole('link', { name: 'My cookbook' }).click();
     await page.getByRole('heading', { level: 1, name: 'My cookbook' }).waitFor();
+    await expectNoSeriousViolations(page);
+    await page.getByRole('link', { name: 'Add recipe' }).click();
+    await page.getByRole('textbox', { name: 'Recipe name' }).fill('Tea');
+    await page.getByRole('textbox', { name: 'Ingredient 1', exact: true }).fill('water');
+    await expectNoSeriousViolations(page);
+    await page.getByRole('button', { name: 'Save recipe' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Tea' }).waitFor();
     await expectNoSeriousViolations(page);
   });
 }

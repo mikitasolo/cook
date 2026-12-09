@@ -1,0 +1,30 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { createRecipeAction } from '@/app/(app)/recipes/actions';
+import { EMPTY_DRAFT, RecipeForm } from '@/components/recipes/RecipeForm';
+import { getDb } from '@/db/client';
+import { can, getCookbookAccess } from '@/lib/access';
+import { requireUser } from '@/lib/session';
+
+export const metadata: Metadata = { title: 'New recipe' };
+
+export default async function NewRecipePage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const user = await requireUser(`/cookbooks/${id}/recipes/new`);
+  const access = await getCookbookAccess(await getDb(), user.id, id);
+  // A viewer gets the same not-found as a stranger: there's nothing for them here.
+  if (!access || !can(access.role, 'editRecipes')) notFound();
+
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
+      <p className="text-sm text-muted">{access.cookbook.name}</p>
+      <h1 className="mt-1 mb-8 text-3xl sm:text-4xl">New recipe</h1>
+      <RecipeForm
+        initial={EMPTY_DRAFT}
+        onSave={createRecipeAction.bind(null, id)}
+        cancelHref={`/cookbooks/${id}`}
+        submitLabel="Save recipe"
+      />
+    </main>
+  );
+}

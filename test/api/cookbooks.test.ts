@@ -16,7 +16,7 @@ describe('listCookbooks', () => {
     const { owned, shared } = await listCookbooks(testDb(), viewer);
     expect(owned.map((c) => c.name)).toEqual(['Baking', 'Zucchini ideas']);
     expect(shared).toEqual([
-      { id: cookbookId, name: 'Family', role: 'viewer', ownerName: 'Olga Owner' },
+      { id: cookbookId, name: 'Family', recipeCount: 0, role: 'viewer', ownerName: 'Olga Owner' },
     ]);
     expect(JSON.stringify({ owned, shared })).not.toContain('@example.com');
 

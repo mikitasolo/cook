@@ -3,10 +3,12 @@ import { asc, eq } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { cookbookMembers, cookbooks, users, type Cookbook, type MemberRole } from '@/db/schema';
 import { DEFAULT_COOKBOOK_NAME } from './cookbookName';
+import { recipeCounts } from './recipes/data';
 
 export interface CookbookSummary {
   id: string;
   name: string;
+  recipeCount: number;
   role: 'owner' | MemberRole;
   /** Display name of the owner, for cookbooks shared with the caller. Never an email. */
   ownerName: string | null;
@@ -36,9 +38,17 @@ export async function listCookbooks(
     .where(eq(cookbookMembers.userId, userId))
     .orderBy(asc(cookbooks.name), asc(cookbooks.createdAt));
 
+  const counts = await recipeCounts(
+    db,
+    [...owned, ...shared].map((c) => c.id)
+  );
+  const withCount = <T extends { id: string }>(row: T) => ({
+    ...row,
+    recipeCount: counts.get(row.id) ?? 0,
+  });
   return {
-    owned: owned.map((row) => ({ ...row, role: 'owner' as const, ownerName: null })),
-    shared,
+    owned: owned.map((row) => withCount({ ...row, role: 'owner' as const, ownerName: null })),
+    shared: shared.map(withCount),
   };
 }
 
