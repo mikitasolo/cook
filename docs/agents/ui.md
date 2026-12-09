@@ -24,7 +24,9 @@ Use these; never hand-build a copy.
 - **`Menu`**: a menu of actions (WAI-ARIA menu button): Enter / Space / ↓ open on the first item, ↑ on the last; arrows wrap, Home / End; Escape and Tab close; choosing refocuses the trigger, then acts. Items, radio items (`menuitemradio`), labels and separators.
 - **`EmptyState`**: every empty page, list or search, in a dashed frame; `tone="error"` (announced as an alert) with a Try again action for a failed read. A failed read is never shown as empty.
 - **`Skeleton`**: loading placeholders that mirror the layout they stand in for.
-- **`Toast`** (`useToast().showToast`): short confirmations, at most three, 4s (8s with an action), at most one action (Undo). Errors use `tone: 'error'`.
+- **`Toast`** (`useToast().showToast`): short confirmations, at most three, 4s (8s with an action), at most one action (Undo). Errors use `tone: 'error'`. The same message again replaces the earlier toast instead of stacking a copy (toasts with an action are never merged).
+- **`StarRating`** / **`Stars`** / **`RatingBadge`**: picking and showing 1–5 star ratings (see recipes.md).
+- **Long titles** wrap with `[overflow-wrap:break-word]`, never `anywhere` (which breaks words that would fit, "cookboo/k"); a page header with actions stacks under the title on phones.
 - **`Icon`**: every icon, from Lucide only, in four sizes: `xs` 12, `sm` 16 (in sm/md controls, beside `text-sm`), `md` 18 (lg controls, icon buttons, menus), `lg` 24 (empty states). Never an inline `<svg>` or an emoji as an icon. Decorative unless given a `label`.
 - **`CookbookCard`** (`components/cookbooks/`): a cookbook is a small cloth-bound book: portrait 3:4 cover in one of six cloth colours (`--cover-1…6`, picked from the id by `coverClass`, so a rename keeps it), stitched spine, serif title; two per row on phones, up to five on wide screens.
 - **`Logo` / `LogoMark`** (`components/Logo.tsx`): the bowl mark, same drawing as `app/icon.svg`.

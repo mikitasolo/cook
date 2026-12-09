@@ -71,6 +71,7 @@ describe('RecipeCard', () => {
           prepMinutes: 20,
           cookMinutes: 70,
           ingredientCount: 1,
+          stats: { timesCooked: 0, lastCookedOn: null, averageRating: null, ratingCount: 0 },
         }}
       />
     );
@@ -90,6 +91,7 @@ describe('RecipeCard', () => {
           prepMinutes: null,
           cookMinutes: null,
           ingredientCount: 0,
+          stats: { timesCooked: 0, lastCookedOn: null, averageRating: null, ratingCount: 0 },
         }}
       />
     );

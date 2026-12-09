@@ -37,7 +37,7 @@ export function CookbookCard({ cookbook }: { cookbook: CookbookSummary }) {
         aria-hidden
         className="absolute inset-y-3 left-4 border-l border-dashed border-ink/15 sm:left-5"
       />
-      <h3 className="font-serif text-lg leading-tight font-semibold [overflow-wrap:anywhere] text-ink sm:text-xl">
+      <h3 className="font-serif text-lg leading-tight font-semibold [overflow-wrap:break-word] text-ink sm:text-xl">
         <Link
           href={`/cookbooks/${cookbook.id}` as Route}
           className="outline-hidden after:absolute after:inset-0 after:rounded-l-sm after:rounded-r-lg focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"

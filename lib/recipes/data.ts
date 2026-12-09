@@ -3,10 +3,13 @@ import { asc, count, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { recipes, type Recipe } from '@/db/schema';
 import { getCookbookAccess, type CookbookAccess } from '@/lib/access';
+import { cookStats, NO_STATS, type CookStats } from '@/lib/cookLog/data';
 import type { RecipeData } from './types';
 
 export interface RecipeSummary {
   id: string;
+  /** How often it was made and how it's rated (cook_logs). */
+  stats: CookStats;
   title: string;
   description: string | null;
   prepMinutes: number | null;
@@ -28,8 +31,13 @@ export async function listRecipes(db: Db, cookbookId: string): Promise<RecipeSum
     .from(recipes)
     .where(eq(recipes.cookbookId, cookbookId))
     .orderBy(desc(recipes.createdAt), asc(recipes.title));
+  const stats = await cookStats(
+    db,
+    rows.map((row) => row.id)
+  );
   return rows.map(({ ingredients, ...row }) => ({
     ...row,
+    stats: stats.get(row.id) ?? NO_STATS,
     ingredientCount: ingredients.filter((line) => line.kind === 'item').length,
   }));
 }

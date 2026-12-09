@@ -50,19 +50,37 @@ describe('Toast', () => {
   });
 
   it('keeps at most three, and can be dismissed', async () => {
+    function Many() {
+      const { showToast } = useToast();
+      return <button onClick={() => showToast(`Toast ${Math.random()}`)}>many</button>;
+    }
     render(
       <ToastProvider>
-        <Trigger />
+        <Many />
       </ToastProvider>
     );
-    for (let i = 0; i < 5; i++) await userEvent.click(screen.getByText('go'));
-    expect(screen.getAllByText('Recipe deleted')).toHaveLength(3);
+    for (let i = 0; i < 5; i++) await userEvent.click(screen.getByText('many'));
+    expect(screen.getAllByText(/^Toast /)).toHaveLength(3);
     await userEvent.click(screen.getAllByRole('button', { name: 'Dismiss' })[0]);
-    expect(screen.getAllByText('Recipe deleted')).toHaveLength(2);
+    expect(screen.getAllByText(/^Toast /)).toHaveLength(2);
   });
 
   it('refuses to be used outside the provider', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() => render(<Trigger />)).toThrow('inside <ToastProvider>');
+  });
+});
+
+describe('Toast, repeated messages', () => {
+  // regression: logging three cooks in a row stacked three identical toasts.
+  it('replaces an identical toast instead of stacking it', async () => {
+    render(
+      <ToastProvider>
+        <Trigger />
+      </ToastProvider>
+    );
+    await userEvent.click(screen.getByText('go'));
+    await userEvent.click(screen.getByText('go'));
+    expect(screen.getAllByText('Recipe deleted')).toHaveLength(1);
   });
 });

@@ -2,6 +2,8 @@ import { Clock } from 'lucide-react';
 import Link from 'next/link';
 import type { Route } from 'next';
 import { Icon } from '@/components/ui/Icon';
+import { RatingBadge } from '@/components/ui/StarRating';
+import { formatCalendarDate } from '@/lib/calendarDate';
 import { cn } from '@/lib/cn';
 import { coverClass } from '@/lib/coverHue';
 import { plural } from '@/lib/plural';
@@ -13,7 +15,13 @@ import { formatMinutes, totalMinutes } from '@/lib/recipes/format';
  * is a warm tile with the dish's initial, never a grey box. Only the title is
  * the link, stretched over the card (see CookbookCard).
  */
-export function RecipeCard({ recipe }: { recipe: RecipeSummary }) {
+export function RecipeCard({
+  recipe,
+  currentYear,
+}: {
+  recipe: RecipeSummary;
+  currentYear?: number;
+}) {
   const total = totalMinutes(recipe.prepMinutes, recipe.cookMinutes);
   const initial = Array.from(recipe.title.trim())[0]?.toLocaleUpperCase() ?? '';
 
@@ -29,7 +37,7 @@ export function RecipeCard({ recipe }: { recipe: RecipeSummary }) {
         <span className="font-serif text-6xl font-semibold text-ink/15">{initial}</span>
       </div>
       <div className="flex flex-1 flex-col p-4">
-        <h3 className="text-lg leading-snug [overflow-wrap:anywhere]">
+        <h3 className="text-lg leading-snug [overflow-wrap:break-word]">
           <Link
             href={`/recipes/${recipe.id}` as Route}
             className="outline-hidden after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
@@ -44,8 +52,15 @@ export function RecipeCard({ recipe }: { recipe: RecipeSummary }) {
               {formatMinutes(total)}
             </span>
           )}
-          {recipe.ingredientCount > 0 && (
-            <span>{plural(recipe.ingredientCount, 'ingredient')}</span>
+          {recipe.stats.averageRating != null && (
+            <RatingBadge rating={recipe.stats.averageRating} count={recipe.stats.ratingCount} />
+          )}
+          {recipe.stats.lastCookedOn ? (
+            <span>Cooked {formatCalendarDate(recipe.stats.lastCookedOn, currentYear)}</span>
+          ) : (
+            recipe.ingredientCount > 0 && (
+              <span>{plural(recipe.ingredientCount, 'ingredient')}</span>
+            )
           )}
         </p>
       </div>

@@ -23,3 +23,11 @@
 ## Reading
 
 - The recipe page is for a phone in a kitchen: `text-lg` ingredients and steps, numbered steps, ingredients you can tick off (screen-only state, not saved), facts (serves, prep, cook, total) in one row. On wide screens ingredients stay in a sticky left column.
+
+## Cook log
+
+- **`cook_logs`**: one row per time a recipe was made: `cooked_on` (a calendar date, Postgres `date`, `lib/calendarDate.ts`), optional `rating` 1–5 (CHECK), optional notes. Deleted with the recipe; if the cook's account goes the entry stays, shown as "Someone" (`user_id` SET NULL).
+- **Who may do what** (`canChangeLog`, `lib/cookLog/data.ts`): anyone who can open the cookbook logs (`log`, viewers included); you edit only your own entries; you delete your own, and the cookbook's owner may delete anyone's. Strangers get the same answer as a missing entry.
+- **Dates**: the dialog defaults to the viewer's today (their time zone); the server refuses anything later than its UTC today plus one day (people ahead of UTC), or before 1900. Show dates with `formatCalendarDate` ("9 Dec", year only when it isn't this year); never parse one into a local `Date`.
+- **Stats are derived, never stored**: `cookStats` gives times cooked, last day, the average of _rated_ entries (one decimal) and how many were rated, for one recipe or a whole grid in one grouped query. The recipe page shows "Cooked N times · last on …" and ★ average; cards show ★ average and "Cooked 7 Dec" (or the ingredient count before the first cook).
+- **Rating input** is `StarRating` (`components/ui/`): a radio group, arrows move and select, picking the selected star again clears it; shown ratings use `Stars` / `RatingBadge`, each with a text alternative.
