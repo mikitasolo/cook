@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const signIn = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/auth', () => ({ signIn }));
 
-const { requestSignInLink } = await import('@/app/sign-in/actions');
+const { requestSignInLink } = await import('@/app/(auth)/sign-in/actions');
 
 function form(fields: Record<string, string>) {
   const data = new FormData();

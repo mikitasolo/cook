@@ -1,0 +1,97 @@
+'use client';
+
+import { CircleAlert, CircleCheck, X } from 'lucide-react';
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
+import { cn } from '@/lib/cn';
+import { Icon } from './Icon';
+
+type ToastTone = 'success' | 'error';
+
+interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
+interface ToastItem {
+  id: number;
+  message: string;
+  tone: ToastTone;
+  action?: ToastAction;
+}
+
+interface ToastApi {
+  /** Shows a short message; one optional action (e.g. Undo). Lasts 4s, 8s with an action. */
+  showToast: (message: string, options?: { tone?: ToastTone; action?: ToastAction }) => void;
+}
+
+const ToastContext = createContext<ToastApi | null>(null);
+const MAX_TOASTS = 3;
+
+export function useToast(): ToastApi {
+  const api = useContext(ToastContext);
+  if (!api) throw new Error('useToast must be used inside <ToastProvider>');
+  return api;
+}
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const nextId = useRef(1);
+
+  const dismiss = useCallback((id: number) => {
+    setToasts((current) => current.filter((toast) => toast.id !== id));
+  }, []);
+
+  const showToast = useCallback<ToastApi['showToast']>(
+    (message, { tone = 'success', action } = {}) => {
+      const id = nextId.current++;
+      setToasts((current) => [...current, { id, message, tone, action }].slice(-MAX_TOASTS));
+      setTimeout(() => dismiss(id), action ? 8000 : 4000);
+    },
+    [dismiss]
+  );
+
+  return (
+    <ToastContext.Provider value={{ showToast }}>
+      {children}
+      <div
+        role="status"
+        aria-live="polite"
+        className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col items-center gap-2 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:items-end"
+      >
+        {toasts.map((toast) => (
+          <div
+            key={toast.id}
+            className="animate-toast-in border-line bg-surface shadow-pop pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-lg border py-2.5 pr-2 pl-3.5 text-sm"
+          >
+            <Icon
+              icon={toast.tone === 'error' ? CircleAlert : CircleCheck}
+              size="md"
+              className={cn('shrink-0', toast.tone === 'error' ? 'text-danger' : 'text-success')}
+            />
+            <span className="min-w-0 flex-1">{toast.message}</span>
+            {toast.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  toast.action?.onClick();
+                  dismiss(toast.id);
+                }}
+                className="text-accent hover:bg-accent-soft rounded-md px-2 py-1 font-semibold"
+              >
+                {toast.action.label}
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Dismiss"
+              onClick={() => dismiss(toast.id)}
+              className="text-muted hover:bg-surface-2 inline-flex size-8 items-center justify-center rounded-md"
+            >
+              <Icon icon={X} size="sm" />
+            </button>
+          </div>
+        ))}
+      </div>
+    </ToastContext.Provider>
+  );
+}

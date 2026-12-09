@@ -12,7 +12,7 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const { saveDisplayName } = await import('@/app/welcome/actions');
+const { saveDisplayName } = await import('@/app/(auth)/welcome/actions');
 
 setupTestDb();
 

@@ -6,7 +6,7 @@ test('a new person signs in with a magic link, picks a name, and signs out', asy
 
   await page.goto('/');
   await expect(page).toHaveURL(/\/sign-in\?next=%2F$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in to Cook' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
 
   await page.getByLabel('Email').fill(email);
   await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
@@ -18,12 +18,13 @@ test('a new person signs in with a magic link, picks a name, and signs out', asy
   await page.getByLabel('Your name').fill('  Grandma   Olga ');
   await page.getByRole('button', { name: 'Continue' }).click();
 
-  await expect(page.getByRole('heading', { level: 1, name: 'Hi, Grandma Olga' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Hi, Grandma' })).toBeVisible();
   // The session never carries the email.
   const session = await page.request.get('/api/auth/session').then((res) => res.json());
   expect(JSON.stringify(session)).not.toContain(email);
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Account' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/sign-in/);
 });
 

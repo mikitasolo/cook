@@ -11,8 +11,16 @@ import * as schema from './schema';
  * Where local dev keeps its database: per checkout, gitignored. `PGLITE_DIR`
  * points elsewhere (E2E uses a fresh one per run).
  */
-export const LOCAL_DB_DIR = path.resolve(process.env.PGLITE_DIR || path.join('.data', 'pglite'));
-export const MIGRATIONS_DIR = path.join(process.cwd(), 'db', 'migrations');
+// The turbopackIgnore hints keep the build from tracing the whole project into
+// the server output: these paths are only opened locally, never on Vercel.
+export const LOCAL_DB_DIR = path.resolve(
+  /*turbopackIgnore: true*/ process.env.PGLITE_DIR || path.join('.data', 'pglite')
+);
+export const MIGRATIONS_DIR = path.join(
+  /*turbopackIgnore: true*/ process.cwd(),
+  'db',
+  'migrations'
+);
 
 /**
  * Local development only: a PGlite database on disk, brought up to the latest

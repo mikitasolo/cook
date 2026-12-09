@@ -5,13 +5,14 @@ A private cookbook for your family: save recipes with their ingredients, steps a
 ## Features
 
 - Sign in with a magic link (no passwords); pick the name your family sees on first sign-in
+- Light, dark or system theme
 
 More is being built. The plan lives in Linear, project **Cook v1** (team Cook).
 
 ## Tech stack
 
 - **Next.js 16** (App Router) and **React 19**, **TypeScript** (strict)
-- **Tailwind CSS v4**
+- **Tailwind CSS v4** with Cook's own tokens (light and dark), Literata + Onest via `next/font`, Lucide icons
 - **Vitest** + React Testing Library for unit, component and API tests; **Playwright** (+ axe) for end-to-end
 - **Postgres** with **Drizzle ORM**: Neon (free tier) when deployed, **PGlite** (Postgres in WebAssembly) locally and in tests, so nothing needs Docker
 - **Auth.js v5** magic-link sign-in with database sessions (Drizzle adapter), email through **Nodemailer**
