@@ -25,6 +25,7 @@ vi.mock('@/lib/photos/storage', async (importOriginal) => ({
 }));
 
 const data = await import('@/lib/photos/data');
+const rateLimits = await import('@/lib/rateLimit');
 const upload = await import('@/app/api/photos/route');
 const release = await import('@/app/api/photos/[id]/route');
 const recipeActions = await import('@/app/(app)/recipes/actions');
@@ -97,6 +98,24 @@ const draft = {
 };
 
 describe('POST /api/photos', () => {
+  it('limits uploads per person before reading the file', async () => {
+    const { owner } = await seedFamily();
+    signedInAs(owner);
+    const limit = vi.fn(async () => ({ success: false, reset: Date.now() + 120_000 }));
+    rateLimits.__setLimiters({ upload: { limit } });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const res = await upload.POST(uploadRequest(await jpeg()));
+      expect(res.status).toBe(429);
+      expect(res.headers.get('Retry-After')).toMatch(/^1[12]\d$/);
+      expect((await res.json()).error).toMatch(/a lot of photos/);
+      expect(limit).toHaveBeenCalledWith(rateLimits.storedKey(rateLimits.userKey(owner)));
+      expect(storage.put).not.toHaveBeenCalled();
+    } finally {
+      rateLimits.__setLimiters(null);
+    }
+  });
+
   it('stores a re-encoded photo, unattached, owned by the uploader', async () => {
     const { owner } = await seedFamily();
     signedInAs(owner);

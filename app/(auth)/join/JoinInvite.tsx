@@ -43,7 +43,9 @@ export default function JoinInvite() {
     }
     previewInviteAction(token).then(
       (preview) => {
-        if (preview.status === 'signed-out') savePendingInvite(token);
+        // Kept for later: signed out (back after sign-in), or busy (a reload
+        // once the limit has passed; the address bar no longer has it).
+        if (preview.status === 'signed-out' || preview.status === 'busy') savePendingInvite(token);
         else if (preview.status !== 'ok') clearPendingInvite();
         setState(preview);
       },
@@ -70,6 +72,23 @@ export default function JoinInvite() {
         <h1 className="text-2xl">This invite link doesn’t work</h1>
         <p className="mt-2 text-muted">
           It may have expired or been turned off. Ask whoever sent it for a new one.
+        </p>
+        <Link
+          href="/"
+          className={buttonClassName({ variant: 'secondary', className: 'mt-6 w-full' })}
+        >
+          Go to your cookbooks
+        </Link>
+      </div>
+    );
+  }
+
+  if (state.status === 'busy') {
+    return (
+      <div>
+        <h1 className="text-2xl">Too many invite links at once</h1>
+        <p role="alert" className="mt-2 text-muted">
+          {state.message}
         </p>
         <Link
           href="/"
@@ -145,7 +164,11 @@ export default function JoinInvite() {
             if (!token) return;
             clearPendingInvite();
             const result = await acceptInviteAction(token);
-            if (result?.error) setError(result.error);
+            if (result?.error) {
+              // Kept for a reload: a busy refusal passes, and the address bar no longer has it.
+              savePendingInvite(token);
+              setError(result.error);
+            }
           })
         }
       >

@@ -83,3 +83,25 @@ function required(name: string): string {
   if (!value) throw new Error(`${name} is not set`);
   return value;
 }
+
+export interface TurnstileKeys {
+  siteKey: string;
+  secretKey: string;
+}
+
+/**
+ * Cloudflare Turnstile on the sign-in form (`lib/turnstile.ts`), or `null`
+ * while it's off (local dev, tests, E2E). All or nothing: a secret without a
+ * site key would refuse every sign-in (no widget, so no token), and a site key
+ * without a secret would show a widget nothing checks, so exactly one set
+ * throws. Only the names are reported, never a value.
+ */
+export function turnstileKeys(): TurnstileKeys | null {
+  const siteKey = process.env.TURNSTILE_SITE_KEY?.trim();
+  const secretKey = process.env.TURNSTILE_SECRET_KEY?.trim();
+  if (siteKey && secretKey) return { siteKey, secretKey };
+  if (siteKey || secretKey) {
+    throw new Error('Set both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY, or neither');
+  }
+  return null;
+}

@@ -156,6 +156,8 @@ describe('JoinInvite', () => {
     await user.click(screen.getByRole('button', { name: 'Join cookbook' }));
     expect(join.acceptInviteAction).toHaveBeenCalledWith(TOKEN);
     expect(await screen.findByRole('alert')).toHaveTextContent('doesn’t work any more');
+    // regression: the token was cleared before joining, so a refused join lost a live link.
+    expect(JSON.parse(localStorage.getItem('cook-pending-invite')!).token).toBe(TOKEN);
   });
 
   it('keeps the token through sign-in when signed out', async () => {
@@ -193,6 +195,17 @@ describe('JoinInvite', () => {
     ).toBeInTheDocument();
     await waitFor(() => expect(window.location.hash).toBe(''));
     expect(join.previewInviteAction).not.toHaveBeenCalled();
+  });
+
+  it('says when joins are limited, keeping the token for a later reload', async () => {
+    join.previewInviteAction.mockResolvedValue({
+      status: 'busy',
+      message: 'You’ve opened a lot of invite links. Try again in 4 minutes.',
+    });
+    window.history.replaceState(null, '', `/join#${TOKEN}`);
+    render(<JoinInvite />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try again in 4 minutes');
+    expect(JSON.parse(localStorage.getItem('cook-pending-invite')!).token).toBe(TOKEN);
   });
 
   it('shows a dead link the server reports', async () => {

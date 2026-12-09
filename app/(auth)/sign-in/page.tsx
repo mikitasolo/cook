@@ -1,5 +1,6 @@
 import type { Metadata, Route } from 'next';
 import { redirect } from 'next/navigation';
+import { turnstileKeys } from '@/lib/env';
 import { requestOrigin } from '@/lib/requestOrigin';
 import { safeNextPath } from '@/lib/safeRedirect';
 import { getCurrentUser } from '@/lib/session';
@@ -17,5 +18,11 @@ export default async function SignInPage({
   const next = safeNextPath(params.next ?? params.callbackUrl, '/', await requestOrigin());
   if (await getCurrentUser()) redirect(next as Route);
 
-  return <SignInForm next={next} linkExpired={params.error === 'Verification'} />;
+  return (
+    <SignInForm
+      next={next}
+      linkExpired={params.error === 'Verification'}
+      turnstileSiteKey={turnstileKeys()?.siteKey ?? null}
+    />
+  );
 }

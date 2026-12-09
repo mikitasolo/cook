@@ -240,6 +240,32 @@ describe('joining through a link', () => {
     expect(await roleOf(cookbookId, late)).toBeUndefined();
   });
 
+  it('limits opening and joining per person, before looking the link up', async () => {
+    const { owner, cookbookId } = await seedFamily();
+    const newcomer = await seedUser('New Person');
+    const { token } = await invites.createInviteLink(testDb(), {
+      cookbookId,
+      role: 'viewer',
+      createdBy: owner,
+    });
+    const rateLimits = await import('@/lib/rateLimit');
+    const limit = vi.fn(async () => ({ success: false, reset: Date.now() + 60_000 }));
+    rateLimits.__setLimiters({ inviteJoin: { limit } });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      signedInAs(newcomer);
+      expect(await join.previewInviteAction(token)).toEqual({
+        status: 'busy',
+        message: 'You’ve opened a lot of invite links. Try again in 1 minute.',
+      });
+      expect((await join.acceptInviteAction(token)).error).toMatch(/a lot of invite links/);
+      expect(limit).toHaveBeenCalledWith(rateLimits.storedKey(rateLimits.userKey(newcomer)));
+      expect(await roleOf(cookbookId, newcomer)).toBeUndefined();
+    } finally {
+      rateLimits.__setLimiters(null);
+    }
+  });
+
   it('sends a signed-out visitor to sign in before joining', async () => {
     signedInAs(null);
     await expect(join.acceptInviteAction('x'.repeat(32))).rejects.toThrow(

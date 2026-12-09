@@ -29,6 +29,8 @@
     "@auth/drizzle-adapter": "^1.11.3",
     "@electric-sql/pglite": "^0.6.3",
     "@neondatabase/serverless": "^1.2.2",
+    "@upstash/ratelimit": "^2.2.4",
+    "@upstash/redis": "^1.41.1",
     "@vercel/blob": "^2.9.0",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
