@@ -67,19 +67,21 @@ Schema lives in `db/schema/`, migrations in `db/migrations/` (SQL, generated, co
 
 ## Scripts
 
-| Script                | What it does                                                      |
-| --------------------- | ----------------------------------------------------------------- |
-| `npm run dev`         | Dev server on this checkout's port (`scripts/dev-port.mjs`)       |
-| `npm run build`       | Production build                                                  |
-| `npm run verify`      | lint, format check, typecheck, tests with coverage, build         |
-| `npm run lint`        | ESLint                                                            |
-| `npm run format`      | Prettier (write); `format:check` only checks                      |
-| `npm test`            | Vitest once; `test:watch` watches, `test:cov` adds coverage       |
-| `npm run test:e2e`    | Playwright against a production build on this checkout's E2E port |
-| `npm run db:generate` | Write a SQL migration from changes in `db/schema/`                |
-| `npm run db:migrate`  | Apply pending migrations to `DATABASE_URL` (or the local PGlite)  |
-| `npm run release`     | Fast-forward `main` to `staging` and tag it (operator only)       |
-| `npm run smoke`       | Read-only checks against a deployment: `npm run smoke -- <url>`   |
+| Script                    | What it does                                                      |
+| ------------------------- | ----------------------------------------------------------------- |
+| `npm run dev`             | Dev server on this checkout's port (`scripts/dev-port.mjs`)       |
+| `npm run build`           | Production build                                                  |
+| `npm run verify`          | lint, format check, typecheck, tests with coverage, build         |
+| `npm run lint`            | ESLint                                                            |
+| `npm run format`          | Prettier (write); `format:check` only checks                      |
+| `npm test`                | Vitest once; `test:watch` watches, `test:cov` adds coverage       |
+| `npm run test:e2e`        | Playwright against a production build on this checkout's E2E port |
+| `npm run db:generate`     | Write a SQL migration from changes in `db/schema/`                |
+| `npm run db:migrate`      | Apply pending migrations to `DATABASE_URL` (or the local PGlite)  |
+| `npm run release`         | Fast-forward `main` to `staging` and tag it (operator only)       |
+| `npm run release:preview` | What the next release ships, and its tag                          |
+| `npm run check:trace`     | After a build: sharp's native library ships with the upload route |
+| `npm run smoke`           | Read-only checks against a deployment: `npm run smoke -- <url>`   |
 
 ## Deploying
 
@@ -97,10 +99,11 @@ Environment variables live in Vercel, never in the repo: `DATABASE_URL` (Neon in
 **Releasing to production** (operator):
 
 1. Apply any new migrations to the production database: `DATABASE_URL=<production> npm run db:migrate`. Migrations only add; old code keeps working on the new schema.
-2. `npm run release -- --dry-run` to see what ships, then `npm run release`: it fast-forwards `main` to `staging` (never forces) and tags `release-YYYY-MM-DD`.
-3. When Vercel finishes, `npm run smoke -- https://cook.mikitasolo.co`.
+2. `npm run release:preview` to see what ships and its tag, then `npm run release`: it fast-forwards `main` to `staging` and pushes a `release-YYYY-MM-DD` tag in one atomic push (never forces).
+3. Vercel deploys `main`; `release-notify.yml` posts the changelog to Telegram and moves the closed Linear issues to Done.
+4. When Vercel finishes, `npm run smoke -- https://cook.mikitasolo.co`.
 
-**Rolling back**: promote the previous production deployment in Vercel (Deployments → … → Promote). Fix forward on `staging`; never rewrite `main`.
+**Rolling back**: promote the previous `release-*` tag's deployment with Vercel's Instant Rollback. Fix forward on `staging`; never rewrite `main`.
 
 ## Development workflow
 

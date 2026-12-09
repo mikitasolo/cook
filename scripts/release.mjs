@@ -1,73 +1,87 @@
 #!/usr/bin/env node
-// Releases staging to production: fast-forwards `main` to `origin/staging`
-// and tags the commit `release-YYYY-MM-DD[-n]`. Vercel deploys `main`.
+// Releases `staging` to production: fast-forwards remote `main` to remote
+// `staging` and tags the released commit, in one atomic push. Vercel deploys
+// `main` on push, and .github/workflows/release-notify.yml announces it. The tag
+// (`release-YYYY-MM-DD`, UTC, then `.2`, `.3`… for later releases that day) is
+// annotated with the commits it ships, so the newest `release-*` tag is always
+// what production runs and the one before it is the rollback target.
 //
-//   npm run release              show what would ship, ask, then release
-//   npm run release -- --dry-run show what would ship and stop
+//   npm run release:preview   print what would ship and the tag, push nothing
+//   npm run release           release (operator only)
 //
-// Operator-only (AGENTS.md). Never forces: if `main` has a commit `staging`
-// doesn't, the push is refused and the release stops. Migrate the production
-// database first when the release carries a migration (the script warns).
-import { spawnSync } from 'node:child_process';
-import { createInterface } from 'node:readline/promises';
+// Migrations are applied by hand before the release that needs them (README,
+// Deploying); the script lists the ones a release carries.
+import { execFileSync } from 'node:child_process';
+import { basename } from 'node:path';
 
-const dryRun = process.argv.includes('--dry-run');
+export const RELEASE_TAG_PREFIX = 'release-';
+
+/** The tag for a release made at `now`, given the tag names that already exist. */
+export function nextReleaseTag(existingTags, now = new Date()) {
+  const base = `${RELEASE_TAG_PREFIX}${now.toISOString().slice(0, 10)}`;
+  const taken = new Set(existingTags);
+  if (!taken.has(base)) return base;
+  let n = 2;
+  while (taken.has(`${base}.${n}`)) n++;
+  return `${base}.${n}`;
+}
 
 function git(...args) {
-  const r = spawnSync('git', args, { encoding: 'utf8' });
-  if (r.status !== 0) {
-    console.error(`git ${args.join(' ')} failed:\n${r.stderr.trim()}`);
+  return execFileSync('git', args, { encoding: 'utf8' }).trim();
+}
+
+function isAncestor(ancestor, descendant) {
+  try {
+    execFileSync('git', ['merge-base', '--is-ancestor', ancestor, descendant]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function release(dryRun) {
+  git('fetch', 'origin', '--quiet', '--tags', '--force');
+  // Pin the commit once: a PR merged into staging mid-release must not slip into
+  // the push without being in the tag's changelog.
+  const target = git('rev-parse', 'origin/staging');
+  const main = git('rev-parse', 'origin/main');
+  if (!isAncestor(main, target)) {
+    throw new Error(
+      'origin/main is not an ancestor of origin/staging: main only ever fast-forwards.'
+    );
+  }
+  const log = git('log', '--oneline', '--no-merges', `${main}..${target}`);
+  if (!log) {
+    console.log('Nothing to release: origin/main is already at origin/staging.');
+    return;
+  }
+  const tag = nextReleaseTag(git('tag', '--list', `${RELEASE_TAG_PREFIX}*`).split('\n'));
+  console.log(`${tag} → ${target.slice(0, 7)}\n\n${log}\n`);
+
+  const migrations = git('diff', '--name-only', main, target, '--', 'db/migrations/*.sql');
+  if (migrations) {
+    console.log(
+      `Carries migrations; the production database must have them first:\n${migrations}\n`
+    );
+  }
+  if (dryRun) return;
+
+  git('tag', '--annotate', tag, target, '--message', `${tag}\n\n${log}`);
+  try {
+    // Atomic: main moves and the tag lands together, or neither does.
+    git('push', '--atomic', 'origin', `${target}:refs/heads/main`, `refs/tags/${tag}`);
+  } catch (error) {
+    git('tag', '--delete', tag);
+    throw error;
+  }
+  console.log(`Released ${tag}. Then: npm run smoke -- https://cook.mikitasolo.co`);
+}
+
+if (process.argv[1] && basename(process.argv[1]) === 'release.mjs') {
+  try {
+    release(process.argv.includes('--dry-run'));
+  } catch (error) {
+    console.error(error.message);
     process.exit(1);
   }
-  return r.stdout.trim();
 }
-const ok = (...args) => spawnSync('git', args).status === 0;
-
-git('fetch', '--quiet', '--tags', 'origin', 'staging', 'main');
-const staging = git('rev-parse', 'origin/staging');
-const main = git('rev-parse', 'origin/main');
-
-if (staging === main) {
-  console.log('Nothing to release: main is already at staging.');
-  process.exit(0);
-}
-if (!ok('merge-base', '--is-ancestor', main, staging)) {
-  console.error('main has commits staging lacks; a fast-forward is impossible. Stopping.');
-  process.exit(1);
-}
-
-console.log(`Releasing ${staging.slice(0, 7)} to production. Changes since the last release:\n`);
-console.log(git('log', '--oneline', '--no-decorate', `${main}..${staging}`));
-
-const migrations = git('diff', '--name-only', main, staging, '--', 'db/migrations/*.sql');
-if (migrations) {
-  console.log(
-    `\nThis release carries migrations. Apply them to the production database first:\n${migrations}`
-  );
-}
-
-const today = new Date().toISOString().slice(0, 10);
-const taken = new Set(git('tag', '--list', `release-${today}*`).split('\n').filter(Boolean));
-let tag = `release-${today}`;
-for (let n = 2; taken.has(tag); n++) tag = `release-${today}-${n}`;
-
-if (dryRun) {
-  console.log(`\nDry run: would fast-forward main to ${staging.slice(0, 7)} and tag ${tag}.`);
-  process.exit(0);
-}
-
-const rl = createInterface({ input: process.stdin, output: process.stdout });
-const answer = await rl.question(`\nFast-forward main and tag ${tag}? [y/N] `);
-rl.close();
-if (answer.trim().toLowerCase() !== 'y') {
-  console.log('Not released.');
-  process.exit(0);
-}
-
-// A plain push of a commit to `main` is refused unless it's a fast-forward.
-git('push', 'origin', `${staging}:refs/heads/main`);
-git('tag', '-a', tag, staging, '-m', `Release ${today}`);
-git('push', 'origin', `refs/tags/${tag}`);
-console.log(
-  `\nReleased ${tag}. Vercel is deploying main; then run: npm run smoke -- https://cook.mikitasolo.co`
-);

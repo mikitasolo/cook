@@ -30,20 +30,22 @@ Tasks live in **Linear** (workspace `mikitasolo`, team **Cook**, keys `COOK-<n>`
 
 ### Branches
 
-- **`staging`** is the default and integration branch. Every change reaches it through a **PR**, **squash-merged** (the PR title becomes the commit subject, the body its message). **There is no CI on PRs**: the checks run locally (`npm run verify`; the pre-push hook runs its quick subset) and the PR body reports them.
-- **`main` is production.** It only ever **fast-forwards to `staging`** (`npm run release`, operator only): never commit to it or open a PR into it.
+- **`staging`** is the default and integration branch. Every change reaches it through a **PR**, **squash-merged** (the PR title becomes the commit subject, the body its message). **CI** runs on every PR and on pushes to `staging` and `main`: `ci.yml` (lint, format, typecheck, tests with coverage, build, `check:trace`) and `e2e.yml` (Playwright). `audit.yml` runs daily on `staging`, on demand, and on a PR that changes `package.json` / `package-lock.json`; it fails on a high or critical runtime advisory. Vercel builds only `staging` and `main`, so a change's first real Vercel build is its `staging` deploy: smoke `staging` after a merge that touches the build, env or runtime.
+- **`main` is production** (Vercel deploys on push). It only ever **fast-forwards to `staging`** (`npm run release`, operator only): never commit to it or open a PR into it.
+- **Every release is tagged.** `npm run release` pins `origin/staging`'s commit, tags it `release-YYYY-MM-DD` (UTC; `.2`, `.3`… for later releases that day, annotated with the commits it ships) and pushes `main` and the tag in one `git push --atomic`. `npm run release:preview` shows what would ship. **To roll back**, promote the previous `release-*` tag's deployment with Vercel's Instant Rollback, then fix forward on `staging` (`main` never moves backwards).
+- **A push to `main` is a release.** `release-notify.yml` posts the changelog (the commit subjects it ships) to Telegram and moves the Linear issues those commits close (`Closes COOK-<n>`) from **On Staging** to **Done**. Secrets `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` / `LINEAR_API_KEY`; without them each job prints a preview and changes nothing.
 
 ### Issue statuses
 
-| Status      | Meaning                                         | Moved by                          |
-| ----------- | ----------------------------------------------- | --------------------------------- |
-| Backlog     | Idea, or not specified well enough to build yet | operator / lead agent             |
-| Todo        | Spec is ready — an agent can take it            | operator / lead agent             |
-| In Progress | Being worked in a workspace                     | the agent, when it starts         |
-| In Review   | PR is open                                      | the agent (or GitHub integration) |
-| On Staging  | Squash-merged into `staging`, not yet released  | whoever merges                    |
-| Done        | Released to production                          | the release                       |
-| Canceled    | Won't do                                        | operator                          |
+| Status      | Meaning                                         | Moved by                                    |
+| ----------- | ----------------------------------------------- | ------------------------------------------- |
+| Backlog     | Idea, or not specified well enough to build yet | operator / lead agent                       |
+| Todo        | Spec is ready — an agent can take it            | operator / lead agent                       |
+| In Progress | Being worked in a workspace                     | the agent, when it starts                   |
+| In Review   | PR is open                                      | the agent (or GitHub integration)           |
+| On Staging  | Squash-merged into `staging`, not yet released  | whoever merges                              |
+| Done        | Released to production                          | `release-notify.yml`, on the push to `main` |
+| Canceled    | Won't do                                        | operator                                    |
 
 Labels: one **Type** (Feature / Bug / Improvement / Tech debt — maps to the commit prefix) and one **Area** (Infra & CI, Auth & accounts, Recipes, Cookbooks & sharing, Cooking log, Design system) per issue. The project description holds the product decisions and domain notes: read it before starting an issue.
 
@@ -56,7 +58,7 @@ Labels: one **Type** (Feature / Bug / Improvement / Tech debt — maps to the co
 5. **Verify**: `npm run verify`, plus `npm run test:e2e` if you touched a flow the E2E tests cover.
 6. **Review your own diff** (`git diff origin/staging...`) as a skeptical reviewer: correctness, the domain invariants, missing tests, leftover debug code, docs the change makes stale. Fix what you find.
 7. **Commit, push your branch, open a PR into `staging`** (`gh pr create --base staging`), following the rules below.
-8. **Report the checks in the PR body**: which ran on the final commit and their results. Nothing else stops a red PR being merged.
+8. **Get CI green** on the PR and report in the body anything CI doesn't run (manual checks, E2E you ran locally).
 9. **Hand off**: the PR link, what changed, how you verified it, and anything the operator must do by hand (env vars, migrations, dashboard config).
 
 **Operator-only**: releasing to `main`, running a migration against a deployed database, changing env vars or secrets in Vercel/Neon/GitHub. A PR that needs one of these says so under "Manual steps" and isn't merged until the operator has seen it.
@@ -64,8 +66,9 @@ Labels: one **Type** (Feature / Bug / Improvement / Tech debt — maps to the co
 ### Pull requests & commit messages
 
 - **Conventional-commit prefix** in the PR title: `feat:` `fix:` `perf:` `refactor:` `docs:` `test:` `build:` `ci:` `chore:`.
+- **PR titles are published**: every subject in a release goes verbatim into the Telegram changelog.
 - **Imperative, specific subject** that stands alone: `feat: log a cook with a rating and notes`, not `feat: cook log` or `fix: review comments`.
-- **No issue ID in the title.** Put `Closes COOK-<n>` in the **body**, or `Part of COOK-<n>` for a PR that doesn't finish the issue.
+- **No issue ID in the title.** Put `Closes COOK-<n>` in the **body** (the release moves exactly those issues to Done), or `Part of COOK-<n>` for a PR that doesn't finish the issue.
 - **The body becomes the squash commit's message**: explain _why_, plus what a future reader would otherwise reconstruct. Follow `.github/pull_request_template.md`.
 - **One issue, one PR, one coherent change.**
 
