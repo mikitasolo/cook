@@ -4,6 +4,7 @@ import { createRecipeAction } from '@/app/(app)/recipes/actions';
 import { EMPTY_DRAFT, RecipeForm } from '@/components/recipes/RecipeForm';
 import { getDb } from '@/db/client';
 import { can, getCookbookAccess } from '@/lib/access';
+import { cookbookTags } from '@/lib/recipes/data';
 import { requireUser } from '@/lib/session';
 
 export const metadata: Metadata = { title: 'New recipe' };
@@ -24,6 +25,7 @@ export default async function NewRecipePage({ params }: { params: Promise<{ id: 
         onSave={createRecipeAction.bind(null, id)}
         cancelHref={`/cookbooks/${id}`}
         submitLabel="Save recipe"
+        tagSuggestions={await cookbookTags(await getDb(), id)}
       />
     </main>
   );

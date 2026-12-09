@@ -1,24 +1,42 @@
 import 'server-only';
-import { asc, count, desc, eq, inArray } from 'drizzle-orm';
+import { and, arrayContains, asc, count, eq, exists, ilike, inArray, or, sql } from 'drizzle-orm';
 import type { Db } from '@/db/client';
-import { recipes, type Recipe } from '@/db/schema';
+import { cookbookMembers, cookbooks, recipes, type Recipe } from '@/db/schema';
 import { getCookbookAccess, type CookbookAccess } from '@/lib/access';
 import { cookStats, NO_STATS, type CookStats } from '@/lib/cookLog/data';
+import { buildSearchText, normalizeTag, searchWords } from './search';
 import type { RecipeData } from './types';
 
 export interface RecipeSummary {
   id: string;
-  /** How often it was made and how it's rated (cook_logs). */
-  stats: CookStats;
   title: string;
   description: string | null;
   prepMinutes: number | null;
   cookMinutes: number | null;
+  tags: string[];
+  createdAt: Date;
   ingredientCount: number;
+  /** How often it was made and how it's rated (cook_logs). */
+  stats: CookStats;
 }
 
-/** A cookbook's recipes, newest first. The caller has already checked `read` access. */
-export async function listRecipes(db: Db, cookbookId: string): Promise<RecipeSummary[]> {
+export const RECIPE_SORTS = ['recent', 'name', 'cooked', 'rating'] as const;
+export type RecipeSort = (typeof RECIPE_SORTS)[number];
+
+export function parseSort(value: unknown): RecipeSort {
+  return RECIPE_SORTS.includes(value as RecipeSort) ? (value as RecipeSort) : 'recent';
+}
+
+/**
+ * A cookbook's recipes, optionally only those tagged `tag`, sorted. The caller
+ * has already checked `read` access.
+ */
+export async function listRecipes(
+  db: Db,
+  cookbookId: string,
+  { tag, sort = 'recent' }: { tag?: string | null; sort?: RecipeSort } = {}
+): Promise<RecipeSummary[]> {
+  const wanted = tag ? normalizeTag(tag) : '';
   const rows = await db
     .select({
       id: recipes.id,
@@ -26,20 +44,112 @@ export async function listRecipes(db: Db, cookbookId: string): Promise<RecipeSum
       description: recipes.description,
       prepMinutes: recipes.prepMinutes,
       cookMinutes: recipes.cookMinutes,
+      tags: recipes.tags,
+      createdAt: recipes.createdAt,
       ingredients: recipes.ingredients,
     })
     .from(recipes)
-    .where(eq(recipes.cookbookId, cookbookId))
-    .orderBy(desc(recipes.createdAt), asc(recipes.title));
+    .where(
+      wanted
+        ? and(eq(recipes.cookbookId, cookbookId), arrayContains(recipes.tags, [wanted]))
+        : eq(recipes.cookbookId, cookbookId)
+    );
   const stats = await cookStats(
     db,
     rows.map((row) => row.id)
   );
-  return rows.map(({ ingredients, ...row }) => ({
+  const summaries = rows.map(({ ingredients, ...row }) => ({
     ...row,
     stats: stats.get(row.id) ?? NO_STATS,
     ingredientCount: ingredients.filter((line) => line.kind === 'item').length,
   }));
+  return sortRecipes(summaries, sort);
+}
+
+const byTitle = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+
+/** Sorts in memory (a cookbook is family-sized); ties fall back to newest first. */
+export function sortRecipes<T extends Pick<RecipeSummary, 'title' | 'createdAt' | 'stats'>>(
+  list: T[],
+  sort: RecipeSort
+): T[] {
+  const newest = (a: T, b: T) => b.createdAt.getTime() - a.createdAt.getTime();
+  const sorted = [...list];
+  if (sort === 'name') sorted.sort((a, b) => byTitle.compare(a.title, b.title) || newest(a, b));
+  else if (sort === 'cooked')
+    sorted.sort(
+      (a, b) =>
+        (b.stats.lastCookedOn ?? '').localeCompare(a.stats.lastCookedOn ?? '') || newest(a, b)
+    );
+  else if (sort === 'rating')
+    sorted.sort(
+      (a, b) => (b.stats.averageRating ?? -1) - (a.stats.averageRating ?? -1) || newest(a, b)
+    );
+  else sorted.sort(newest);
+  return sorted;
+}
+
+/** Every tag used in a cookbook, most used first, for filter chips and suggestions. */
+export async function cookbookTags(db: Db, cookbookId: string): Promise<string[]> {
+  const rows = await db
+    .select({ tags: recipes.tags })
+    .from(recipes)
+    .where(eq(recipes.cookbookId, cookbookId));
+  const counts = new Map<string, number>();
+  for (const { tags } of rows) for (const tag of tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  return [...counts]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 50)
+    .map(([tag]) => tag);
+}
+
+export interface SearchHit {
+  id: string;
+  title: string;
+  description: string | null;
+  tags: string[];
+  cookbookId: string;
+  cookbookName: string;
+}
+
+/**
+ * Recipes in every cookbook `userId` can open whose search text contains every
+ * word of `query`; title matches first. Never anything outside their cookbooks.
+ */
+export async function searchRecipes(
+  db: Db,
+  userId: string,
+  query: string,
+  limit = 50
+): Promise<SearchHit[]> {
+  const words = searchWords(query);
+  if (words.length === 0) return [];
+  const canOpen = or(
+    eq(cookbooks.ownerId, userId),
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(cookbookMembers)
+        .where(
+          and(eq(cookbookMembers.cookbookId, cookbooks.id), eq(cookbookMembers.userId, userId))
+        )
+    )
+  );
+  const titleFirst = sql`case when ${and(...words.map((w) => ilike(recipes.title, `%${w}%`)))} then 0 else 1 end`;
+  return db
+    .select({
+      id: recipes.id,
+      title: recipes.title,
+      description: recipes.description,
+      tags: recipes.tags,
+      cookbookId: cookbooks.id,
+      cookbookName: cookbooks.name,
+    })
+    .from(recipes)
+    .innerJoin(cookbooks, eq(cookbooks.id, recipes.cookbookId))
+    .where(and(canOpen, ...words.map((w) => ilike(recipes.searchText, `%${w}%`))))
+    .orderBy(titleFirst, asc(recipes.title))
+    .limit(limit);
 }
 
 /** How many recipes each cookbook holds, for the home shelf. */
@@ -76,7 +186,7 @@ export async function createRecipe(
 ): Promise<Recipe> {
   const [created] = await db
     .insert(recipes)
-    .values({ ...data, cookbookId, createdBy })
+    .values({ ...data, cookbookId, createdBy, searchText: buildSearchText(data) })
     .returning();
   return created;
 }
@@ -84,7 +194,7 @@ export async function createRecipe(
 export async function updateRecipe(db: Db, recipeId: string, data: RecipeData): Promise<void> {
   await db
     .update(recipes)
-    .set({ ...data, updatedAt: new Date() })
+    .set({ ...data, searchText: buildSearchText(data), updatedAt: new Date() })
     .where(eq(recipes.id, recipeId));
 }
 

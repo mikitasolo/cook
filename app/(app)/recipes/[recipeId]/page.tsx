@@ -6,6 +6,7 @@ import { CookLogButton } from '@/components/cookLog/CookLogButton';
 import { CookLogSection } from '@/components/cookLog/CookLogSection';
 import { IngredientChecklist } from '@/components/recipes/IngredientChecklist';
 import { RecipeActions } from '@/components/recipes/RecipeActions';
+import { TagChips } from '@/components/recipes/TagChips';
 import { Icon } from '@/components/ui/Icon';
 import { getDb } from '@/db/client';
 import { can } from '@/lib/access';
@@ -81,6 +82,12 @@ export default async function RecipePage({ params }: Props) {
           )}
         </div>
       </header>
+
+      {recipe.tags.length > 0 && (
+        <div className="mt-5">
+          <TagChips cookbookId={access.cookbook.id} tags={recipe.tags} label="Tags" />
+        </div>
+      )}
 
       {facts.length > 0 && (
         <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3 border-y border-line py-4">

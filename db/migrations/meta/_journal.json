@@ -43,6 +43,13 @@
       "when": 1796832796421,
       "tag": "0005_invite_links",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796833320096,
+      "tag": "0006_search_and_tags",
+      "breakpoints": true
     }
   ]
 }

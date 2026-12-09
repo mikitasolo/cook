@@ -4,7 +4,7 @@ import { updateRecipeAction } from '@/app/(app)/recipes/actions';
 import { RecipeForm, type RecipeDraft } from '@/components/recipes/RecipeForm';
 import { getDb } from '@/db/client';
 import { can } from '@/lib/access';
-import { getRecipeForUser } from '@/lib/recipes/data';
+import { cookbookTags, getRecipeForUser } from '@/lib/recipes/data';
 import { requireUser } from '@/lib/session';
 
 export const metadata: Metadata = { title: 'Edit recipe' };
@@ -30,6 +30,7 @@ export default async function EditRecipePage({
     steps: recipe.steps,
     notes: recipe.notes ?? '',
     sourceUrl: recipe.sourceUrl ?? '',
+    tags: recipe.tags,
   };
 
   return (
@@ -41,6 +42,7 @@ export default async function EditRecipePage({
         onSave={updateRecipeAction.bind(null, recipeId)}
         cancelHref={`/recipes/${recipeId}`}
         submitLabel="Save changes"
+        tagSuggestions={await cookbookTags(await getDb(), recipe.cookbookId)}
       />
     </main>
   );

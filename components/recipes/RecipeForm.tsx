@@ -11,6 +11,7 @@ import { Input, Textarea } from '@/components/ui/Input';
 import { parseIngredientBlock, parseStepBlock } from '@/lib/recipes/parseIngredients';
 import { LIMITS, type FieldErrors, type IngredientLine, type StepLine } from '@/lib/recipes/types';
 import { LineList } from './LineList';
+import { TagInput } from './TagInput';
 
 /** The form's own state: numbers as typed, lines as edited. */
 export interface RecipeDraft {
@@ -23,6 +24,7 @@ export interface RecipeDraft {
   steps: StepLine[];
   notes: string;
   sourceUrl: string;
+  tags: string[];
 }
 
 export const EMPTY_DRAFT: RecipeDraft = {
@@ -35,6 +37,7 @@ export const EMPTY_DRAFT: RecipeDraft = {
   steps: [],
   notes: '',
   sourceUrl: '',
+  tags: [],
 };
 
 const newId = () => crypto.randomUUID();
@@ -54,9 +57,17 @@ interface RecipeFormProps {
   onSave: (draft: RecipeDraft) => Promise<{ error: string; fieldErrors?: FieldErrors } | void>;
   cancelHref: string;
   submitLabel: string;
+  /** Tags already used in the cookbook, suggested while typing. */
+  tagSuggestions?: string[];
 }
 
-export function RecipeForm({ initial, onSave, cancelHref, submitLabel }: RecipeFormProps) {
+export function RecipeForm({
+  initial,
+  onSave,
+  cancelHref,
+  submitLabel,
+  tagSuggestions = [],
+}: RecipeFormProps) {
   const [draft, setDraft] = useState<RecipeDraft>(() => ({
     ...initial,
     ingredients: initial.ingredients.length ? initial.ingredients : [blankIngredient()],
@@ -406,6 +417,12 @@ export function RecipeForm({ initial, onSave, cancelHref, submitLabel }: RecipeF
             rows={3}
           />
         </Field>
+        <TagInput
+          value={draft.tags}
+          onChange={(tags) => set('tags', tags)}
+          suggestions={tagSuggestions}
+          error={errors.tags ?? Object.entries(errors).find(([k]) => k.startsWith('tags.'))?.[1]}
+        />
         <Field label="Source" help="Optional. Where the recipe came from." error={errors.sourceUrl}>
           <Input
             value={draft.sourceUrl}

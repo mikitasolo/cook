@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { normalizeTag, TAG_LENGTH_MAX, TAG_MAX } from './search';
 
 /** Limits that keep a recipe a recipe (and a row a reasonable size). */
 export const LIMITS = {
@@ -109,6 +110,16 @@ export const recipeInputSchema = z.object({
     .pipe(z.string().max(LIMITS.notes))
     .transform((value) => (value === '' ? null : value)),
   sourceUrl,
+  /** Free tags: normalised, duplicates dropped, at most 10 of up to 30 characters. */
+  tags: z
+    .array(z.string())
+    .default([])
+    .transform((tags) => [...new Set(tags.map(normalizeTag).filter(Boolean))])
+    .pipe(
+      z
+        .array(z.string().max(TAG_LENGTH_MAX, `Keep tags under ${TAG_LENGTH_MAX} characters`))
+        .max(TAG_MAX, `At most ${TAG_MAX} tags`)
+    ),
 });
 
 export type RecipeInput = z.input<typeof recipeInputSchema>;
