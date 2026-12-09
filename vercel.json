@@ -1,0 +1,11 @@
+{
+  "framework": "nextjs",
+  "regions": ["fra1"],
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "staging": true,
+      "main": true
+    }
+  }
+}
