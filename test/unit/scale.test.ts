@@ -8,6 +8,7 @@ import {
   scaleFactor,
   type UnitSystem,
 } from '@/lib/recipes/scale';
+import { parseIngredientLine } from '@/lib/recipes/parseIngredients';
 
 const q = (text: string) => {
   const p = parseQuantity(text);
@@ -282,5 +283,39 @@ describe('isConvertible', () => {
     expect(isConvertible({ quantity: 'some', unit: 'g' })).toBe(false);
     expect(isConvertible({ quantity: null, unit: 'g' })).toBe(false);
     expect(isConvertible({ quantity: '2', unit: null })).toBe(false);
+  });
+});
+
+describe('displayAmount: Russian units read by parseIngredientLine (COOK-43)', () => {
+  const shown = (line: string, factor: number, system: UnitSystem) =>
+    joinAmount(displayAmount(parseIngredientLine(line), factor, system));
+
+  it('converts г, кг, мл and л like g, kg, ml and l', () => {
+    expect(shown('Творог, 250 г', 1, 'us')).toBe('8.8 oz');
+    expect(shown('Картофель — 1 кг', 1, 'us')).toBe('2.2 lb');
+    expect(shown('Молоко: 240 мл', 1, 'us')).toBe('1 cup');
+    expect(shown('Вода 1 л', 1, 'us')).toBe('4.2 cups');
+    expect(shown('Творог, 250 г', 2, 'metric')).toBe('500 г');
+    expect(shown('Творог, 250 г', 4, 'metric')).toBe('1000 г');
+  });
+
+  // regression: the plural spoons were misspelt in the aliases ("столовыхложки"
+  // for "столовые ложки"), so the fixture's "2 столовые ложки" didn't convert.
+  it('converts every form of the Russian spoons', () => {
+    expect(shown('Сахар, 2 столовые ложки', 1, 'metric')).toBe('30 мл');
+    expect(shown('Сахар, 1 столовая ложка', 1, 'metric')).toBe('15 мл');
+    expect(shown('Сахар, 5 столовых ложек', 1, 'metric')).toBe('75 мл');
+    expect(shown('Сахар, 2 ст. ложки', 1, 'metric')).toBe('30 мл');
+    expect(shown('Соль, 2 чайные ложки', 1, 'metric')).toBe('10 мл');
+    expect(shown('Соль, 1 чайная ложка', 1, 'metric')).toBe('5 мл');
+    expect(shown('Соль, 5 чайных ложек', 1, 'metric')).toBe('25 мл');
+  });
+
+  it('scales counts but never converts them, and leaves an amount with no number alone', () => {
+    expect(shown('Куриное яйцо, 2 штуки', 2, 'us')).toBe('4 штуки');
+    expect(shown('Шафран, 5 мг', 2, 'us')).toBe('10 мг');
+    expect(shown('Соль,  щепотка', 3, 'us')).toBe('щепотка');
+    expect(isConvertible(parseIngredientLine('Соль,  щепотка'))).toBe(false);
+    expect(isConvertible(parseIngredientLine('Куриное яйцо, 2 штуки'))).toBe(false);
   });
 });
