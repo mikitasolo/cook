@@ -1,6 +1,11 @@
 import type { ErrorEvent } from '@sentry/nextjs';
 import { describe, expect, it } from 'vitest';
-import { DATA_COLLECTION, sentryEnvironment, sentryOptions } from '@/lib/sentry/config';
+import {
+  DATA_COLLECTION,
+  sentryEnvironment,
+  sentryOptions,
+  withoutSessions,
+} from '@/lib/sentry/config';
 
 const DSN = 'https://public@o1.ingest.sentry.io/1';
 
@@ -52,5 +57,16 @@ describe('sentryOptions', () => {
     expect(JSON.stringify(sent)).not.toContain('a@b.io');
     expect(sent?.user).toEqual({ id: 'u1' });
     expect(options.beforeBreadcrumb!({ message: '/join#tok' })).toEqual({ message: '/join' });
+  });
+});
+
+describe('withoutSessions', () => {
+  it('drops the browser’s release-health sessions and keeps the rest', () => {
+    const names = withoutSessions([
+      { name: 'GlobalHandlers' },
+      { name: 'BrowserSession' },
+      { name: 'Dedupe' },
+    ]).map((i) => i.name);
+    expect(names).toEqual(['GlobalHandlers', 'Dedupe']);
   });
 });

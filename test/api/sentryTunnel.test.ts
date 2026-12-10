@@ -8,10 +8,12 @@ vi.mock('@sentry/nextjs/tunnel', () => ({ POST: (request: Request) => forward(re
 
 const { POST } = await import('@/app/sentry-tunnel/route');
 
-function envelope(headers: Record<string, string> = {}): Request {
+const ENVELOPE = '{"dsn":"https://public@o1.ingest.sentry.io/1"}\n{"type":"event"}\n{}';
+
+function envelope(headers: Record<string, string> = {}, body: string = ENVELOPE): Request {
   return new Request('https://cook.example/sentry-tunnel', {
     method: 'POST',
-    body: '{"dsn":"https://public@o1.ingest.sentry.io/1"}\n{"type":"event"}\n{}',
+    body,
     headers: { 'x-forwarded-for': '203.0.113.7', ...headers },
   });
 }
@@ -49,10 +51,32 @@ describe('POST /sentry-tunnel', () => {
 
     const response = await POST(request);
     expect(response.status).toBe(200);
-    expect(forward).toHaveBeenCalledWith(request);
+    expect(forward).toHaveBeenCalledTimes(1);
+    const forwarded = forward.mock.calls[0]?.[0] as Request;
+    expect(await forwarded.text()).toBe(ENVELOPE);
     expect(errorReport.limit).toHaveBeenCalledTimes(1);
     // Keyed on a hash of the IP, never the IP itself.
     expect(errorReport.limit.mock.calls[0]?.[0]).not.toContain('203.0.113.7');
+  });
+
+  // regression: the SDK's forwarder copies x-forwarded-for into X-Sentry-Forwarded-For,
+  // so the visitor's IP (and browser headers) reached Sentry.
+  it('forwards the envelope alone, without the visitor’s IP, cookies or browser headers', async () => {
+    __setLimiters({ errorReport: limiter(true) });
+
+    await POST(
+      envelope({
+        'x-vercel-forwarded-for': '203.0.113.7',
+        'x-real-ip': '203.0.113.7',
+        'cf-connecting-ip': '203.0.113.7',
+        cookie: 'authjs.session-token=abc',
+        'user-agent': 'UA',
+        origin: 'https://cook.example',
+        referer: 'https://cook.example/join',
+      })
+    );
+    const forwarded = forward.mock.calls[0]?.[0] as Request;
+    expect([...forwarded.headers.keys()]).toEqual(['content-type']);
   });
 
   it('refuses with 429 and forwards nothing over the limit', async () => {
@@ -69,6 +93,9 @@ describe('POST /sentry-tunnel', () => {
 
     const response = await POST(envelope({ 'content-length': String(2 * 1024 * 1024) }));
     expect(response.status).toBe(413);
+    // A body larger than it declares is refused too.
+    const undeclared = await POST(envelope({}, 'x'.repeat(1024 * 1024 + 1)));
+    expect(undeclared.status).toBe(413);
     expect(forward).not.toHaveBeenCalled();
   });
 });

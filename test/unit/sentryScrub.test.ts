@@ -35,6 +35,18 @@ describe('scrubString', () => {
     expect(scrubString('http://localhost:3500/a/b?c=1#d')).toBe('http://localhost:3500/a/b');
   });
 
+  // regression: a failed Drizzle query's message lists every bound value
+  // (a session token, a display name, a recipe's lines).
+  it('removes a failed query’s parameters', () => {
+    expect(
+      scrubString(
+        'Failed query: select "id" from "sessions" where "session_token" = $1\nparams: tok_abc,Ann'
+      )
+    ).toBe(
+      `Failed query: select "id" from "sessions" where "session_token" = $1\nparams: ${FILTERED}`
+    );
+  });
+
   it('leaves ordinary text alone', () => {
     const text = 'Cannot read properties of undefined (reading "title") at 3/4 steps #2';
     expect(scrubString(text)).toBe(text);
@@ -71,6 +83,28 @@ describe('scrubValue', () => {
         clientSecret: FILTERED,
         keep: 'fine',
       },
+    });
+  });
+
+  it('scrubs an object referenced twice both times', () => {
+    const shared = { note: 'a@b.io' };
+    expect(scrubValue({ a: shared, b: shared })).toEqual({
+      a: { note: EMAIL_REDACTED },
+      b: { note: EMAIL_REDACTED },
+    });
+  });
+
+  it('keeps errors, dates and URLs readable, scrubbed', () => {
+    expect(
+      scrubValue({
+        cause: new Error('No user a@b.io'),
+        at: new Date('2026-12-10T10:00:00Z'),
+        link: new URL(`https://cook.example/join#${TOKEN}`),
+      })
+    ).toEqual({
+      cause: { name: 'Error', message: `No user ${EMAIL_REDACTED}` },
+      at: '2026-12-10T10:00:00.000Z',
+      link: 'https://cook.example/join',
     });
   });
 
@@ -174,6 +208,14 @@ describe('scrubEvent', () => {
 });
 
 describe('scrubBreadcrumb', () => {
+  // regression: click selectors quote aria-labels such as "What Ann Lee can do".
+  it('drops DOM breadcrumbs, whose selectors quote names and recipe lines', () => {
+    expect(
+      scrubBreadcrumb({ category: 'ui.click', message: 'button[aria-label="What Ann Lee can do"]' })
+    ).toBeNull();
+    expect(scrubBreadcrumb({ category: 'ui.input', message: 'input[name="title"]' })).toBeNull();
+  });
+
   it('scrubs console and fetch breadcrumbs', () => {
     const crumb: Breadcrumb = {
       category: 'console',

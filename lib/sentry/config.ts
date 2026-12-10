@@ -9,7 +9,8 @@ import { scrubBreadcrumb, scrubEvent } from './scrub';
  * - **Off** unless a DSN is set **and** this is a Vercel deployment (Preview or
  *   Production): never in local dev, tests or E2E, even with a DSN in `.env.local`.
  * - **Errors only**: no tracing (no sample rate is set, and the build drops the
- *   tracing code), no session replay, no logs.
+ *   tracing code), no session replay, no logs, no release-health sessions
+ *   (`withoutSessions`).
  * - **Nothing personal collected** (`DATA_COLLECTION`), and every event and
  *   breadcrumb passes through `lib/sentry/scrub.ts` on its way out.
  */
@@ -41,6 +42,15 @@ export const DATA_COLLECTION = {
   genAI: { inputs: false, outputs: false },
   mcp: { inputs: false, outputs: false },
 } satisfies NodeOptions['dataCollection'];
+
+/**
+ * Drops the browser's release-health integration, which would post a session
+ * envelope on every page load: not an error, not scrubbed by `beforeSend`, and a
+ * spend of the tunnel's rate limit and the Sentry quota.
+ */
+export function withoutSessions<I extends { name: string }>(integrations: I[]): I[] {
+  return integrations.filter((integration) => integration.name !== 'BrowserSession');
+}
 
 type SharedOptions = Pick<
   NodeOptions & BrowserOptions,
