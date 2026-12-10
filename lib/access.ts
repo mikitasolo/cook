@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, exists, or, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { cookbookMembers, cookbooks, type Cookbook } from '@/db/schema';
 
@@ -78,4 +78,24 @@ export async function authorizeCookbook(
   if (!access) return { ok: false, reason: 'not-found' };
   if (!can(access.role, action)) return { ok: false, reason: 'forbidden' };
   return { ok: true, access };
+}
+
+/**
+ * The same `read` decision as `getCookbookAccess`, as a condition on the
+ * `cookbooks` table, for a query that must only return rows from cookbooks
+ * `userId` can open (search, activity), decided in that query itself: the
+ * owner, or anyone with a member row (every member role may read).
+ */
+export function canReadCookbookSql(db: Db, userId: string): SQL {
+  return or(
+    eq(cookbooks.ownerId, userId),
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(cookbookMembers)
+        .where(
+          and(eq(cookbookMembers.cookbookId, cookbooks.id), eq(cookbookMembers.userId, userId))
+        )
+    )
+  ) as SQL;
 }

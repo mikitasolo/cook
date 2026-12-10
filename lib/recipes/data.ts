@@ -1,8 +1,8 @@
 import 'server-only';
-import { and, arrayContains, asc, count, eq, exists, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, arrayContains, asc, count, eq, ilike, inArray, sql } from 'drizzle-orm';
 import type { Db } from '@/db/client';
-import { cookbookMembers, cookbooks, recipes, type Recipe } from '@/db/schema';
-import { getCookbookAccess, type CookbookAccess } from '@/lib/access';
+import { cookbooks, recipes, type Recipe } from '@/db/schema';
+import { canReadCookbookSql, getCookbookAccess, type CookbookAccess } from '@/lib/access';
 import { cookStats, NO_STATS, type CookStats } from '@/lib/cookLog/data';
 import { coverPhotos, type PhotoView } from '@/lib/photos/data';
 import { buildSearchText, normalizeTag, searchWords } from './search';
@@ -125,17 +125,7 @@ export async function searchRecipes(
 ): Promise<SearchHit[]> {
   const words = searchWords(query);
   if (words.length === 0) return [];
-  const canOpen = or(
-    eq(cookbooks.ownerId, userId),
-    exists(
-      db
-        .select({ one: sql`1` })
-        .from(cookbookMembers)
-        .where(
-          and(eq(cookbookMembers.cookbookId, cookbooks.id), eq(cookbookMembers.userId, userId))
-        )
-    )
-  );
+  const canOpen = canReadCookbookSql(db, userId);
   const titleFirst = sql`case when ${and(...words.map((w) => ilike(recipes.title, `%${w}%`)))} then 0 else 1 end`;
   return db
     .select({
