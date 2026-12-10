@@ -27,7 +27,7 @@ const release = await import('@/app/api/photos/[id]/route');
 const { addCookLog, listCookLog } = await import('@/lib/cookLog/data');
 const { getRecipeForUser } = await import('@/lib/recipes/data');
 const data = await import('@/lib/photos/data');
-const { isForeignKeyViolation } = await import('@/db/errors');
+const { isForeignKeyViolation } = await import('@/lib/dbErrors');
 
 setupTestDb();
 

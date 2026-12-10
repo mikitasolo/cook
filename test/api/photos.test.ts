@@ -24,6 +24,13 @@ vi.mock('@/lib/photos/storage', async (importOriginal) => ({
   getPhotoStorage: () => storage,
 }));
 
+// The real decision, wrapped so a test can act between the check and the write.
+vi.mock('@/lib/access', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/access')>();
+  return { ...actual, getCookbookAccess: vi.fn(actual.getCookbookAccess) };
+});
+
+const access = await import('@/lib/access');
 const data = await import('@/lib/photos/data');
 const rateLimits = await import('@/lib/rateLimit');
 const upload = await import('@/app/api/photos/route');
@@ -236,6 +243,46 @@ describe('attaching photos on save', () => {
     ]);
     expect(storage.remove).toHaveBeenCalledWith([expect.stringContaining(dropped)]);
     expect(await testDb().select().from(photos).where(eq(photos.id, dropped))).toEqual([]);
+  });
+
+  // regression: the action read the recipe, then wrote in a transaction; a delete
+  // in between made attaching photos break the foreign key and the save threw a
+  // raw database error instead of the "isn't available any more" message.
+  it('on edit answers "isn\'t available any more" when the recipe is deleted mid-save', async () => {
+    const { owner, cookbookId } = await seedFamily();
+    const recipeId = await seedRecipe(cookbookId, owner);
+    const fresh = await seedPhoto(owner);
+    signedInAs(owner);
+    const real = (await vi.importActual<typeof import('@/lib/access')>('@/lib/access'))
+      .getCookbookAccess;
+    vi.mocked(access.getCookbookAccess).mockImplementationOnce(async (...args) => {
+      const answer = await real(...args);
+      await testDb().delete(recipes).where(eq(recipes.id, recipeId));
+      return answer;
+    });
+
+    expect(
+      await recipeActions.updateRecipeAction(recipeId, { ...draft, photos: [{ id: fresh }] })
+    ).toEqual({ error: "This recipe isn't available any more." });
+  });
+
+  // regression: the update touching no row (recipe deleted after the check) was
+  // not noticed, so with no photos to attach the save redirected as if it worked.
+  it('on edit answers "isn\'t available any more" when a save with no photos finds the recipe deleted', async () => {
+    const { owner, cookbookId } = await seedFamily();
+    const recipeId = await seedRecipe(cookbookId, owner);
+    signedInAs(owner);
+    const real = (await vi.importActual<typeof import('@/lib/access')>('@/lib/access'))
+      .getCookbookAccess;
+    vi.mocked(access.getCookbookAccess).mockImplementationOnce(async (...args) => {
+      const answer = await real(...args);
+      await testDb().delete(recipes).where(eq(recipes.id, recipeId));
+      return answer;
+    });
+
+    expect(await recipeActions.updateRecipeAction(recipeId, { ...draft, photos: [] })).toEqual({
+      error: "This recipe isn't available any more.",
+    });
   });
 
   it('refuses more than eleven', async () => {

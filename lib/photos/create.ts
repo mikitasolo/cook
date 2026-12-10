@@ -1,6 +1,6 @@
 import 'server-only';
 import type { Db } from '@/db/client';
-import { isForeignKeyViolation } from '@/db/errors';
+import { isForeignKeyViolation } from '@/lib/dbErrors';
 import { addUploadedPhoto, USER_PHOTO_QUOTA_BYTES, usedPhotoBytes, type PhotoView } from './data';
 import { PhotoRejected, processPhoto } from './process';
 import { getPhotoStorage, photoKey } from './storage';

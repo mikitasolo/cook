@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getDb } from '@/db/client';
-import { isForeignKeyViolation } from '@/db/errors';
+import { isForeignKeyViolation } from '@/lib/dbErrors';
 import { can } from '@/lib/access';
 import {
   addCookLog,

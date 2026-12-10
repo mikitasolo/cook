@@ -1,7 +1,7 @@
 import 'server-only';
 import { and, asc, count, eq, inArray, ne, or } from 'drizzle-orm';
 import type { Db } from '@/db/client';
-import { isLockConflict } from '@/db/errors';
+import { isLockConflict } from '@/lib/dbErrors';
 import {
   cookbookMembers,
   cookbooks,
