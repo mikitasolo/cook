@@ -6,6 +6,7 @@ import {
   cookLogs,
   inviteLinks,
   photos,
+  recipeMarks,
   recipes,
   sessions,
   users,
@@ -438,6 +439,34 @@ describe('GET /account/export', () => {
     const text = JSON.stringify(body);
     expect(text).not.toContain('Vera’s');
     expect(text).not.toContain('olga.owner@');
+  });
+
+  it('hands over only their own marks, and none in a cookbook they’ve left', async () => {
+    const { owner, editor, viewer, cookbookId } = await seedFamily();
+    const plov = await seedRecipe(cookbookId, owner, 'Plov');
+    const soup = await seedRecipe(cookbookId, owner, 'Soup');
+    const other = await seedCookbook(await seedUser('Olga Two'), 'Secret');
+    await addMember(other, editor, 'viewer');
+    const hidden = await seedRecipe(other, owner, 'Hidden');
+    await testDb()
+      .insert(recipeMarks)
+      .values([
+        { userId: editor, recipeId: plov, kind: 'favorite' },
+        { userId: editor, recipeId: plov, kind: 'want' },
+        { userId: editor, recipeId: hidden, kind: 'want' },
+        { userId: viewer, recipeId: soup, kind: 'favorite' },
+        { userId: owner, recipeId: soup, kind: 'want' },
+      ]);
+    await testDb().delete(cookbookMembers).where(eq(cookbookMembers.cookbookId, other));
+    signedInAs(editor);
+
+    const { body } = await download();
+
+    expect(body.marks).toEqual([
+      { recipeId: plov, recipe: 'Plov', cookbook: 'Family', kind: 'favorite' },
+      { recipeId: plov, recipe: 'Plov', cookbook: 'Family', kind: 'want' },
+    ]);
+    expect(JSON.stringify(body)).not.toContain('Hidden');
   });
 
   it('keeps a cook logged in a cookbook they’ve left, without naming the cookbook', async () => {
