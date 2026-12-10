@@ -109,6 +109,7 @@ Labels: one **Type** (Feature / Bug / Improvement / Tech debt — maps to the co
 - **Pages** call `requireUser(path)` (`lib/session.ts`): signed out → `/sign-in?next=`, no display name → `/welcome`; server actions re-check with `getCurrentUser()` and authorize themselves. Every `next` goes through `safeNextPath`.
 - **Your account** (`/account`, `lib/account.ts`): export your own data as JSON (rate-limited; never anyone else's email); deleting it takes the cookbooks you own and their files, keeps what you added elsewhere as by “Someone”, and ends every session.
 - **Email** leaves only through `sendEmail` (`lib/email/send.ts`): `console` locally (prints, sends nothing; refused on deployments), `smtp` deployed; a recipient or link is never logged on the smtp path; every user value in a template is escaped.
+- **Weekly email** (`lib/digest/`): opt-in per person (off by default), sent by a Sunday cron only for activity by others in cookbooks the recipient can open (`canReadCookbookSql`), claimed by compare-and-set so it can't double-send; unsubscribe by an HMAC token in the `/unsubscribe#` fragment, no sign-in.
 
 ### [Recipes](docs/agents/recipes.md)
 

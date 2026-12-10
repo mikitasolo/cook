@@ -1,10 +1,13 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { deleteAccount } from '@/lib/account';
 import { confirmsAccountDeletion, DELETE_ACCOUNT_PHRASE } from '@/lib/accountDeletion';
 import { signOut } from '@/lib/auth';
+import { setDigest } from '@/lib/digest/data';
+import { getLocale } from '@/lib/i18n/server';
 import { getPhotoStorage } from '@/lib/photos/storage';
 import { getCurrentUser } from '@/lib/session';
 
@@ -45,4 +48,17 @@ export async function deleteAccountAction(
   }
   await signOut({ redirectTo: '/sign-in?deleted=1' });
   return { error: null };
+}
+
+/**
+ * Turns the caller's own weekly email on or off (COOK-31). It speaks the
+ * language they're using now; a later language switch follows (setLocaleAction).
+ */
+export async function setDigestAction(on: boolean): Promise<{ ok: boolean }> {
+  const user = await getCurrentUser();
+  if (!user) redirect('/sign-in?next=%2Faccount');
+  if (typeof on !== 'boolean') return { ok: false };
+  await setDigest(await getDb(), user.id, on, await getLocale());
+  revalidatePath('/account');
+  return { ok: true };
 }

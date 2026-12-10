@@ -1,17 +1,25 @@
 import { Download } from 'lucide-react';
 import type { Metadata } from 'next';
 import { DeleteAccount } from '@/components/account/DeleteAccount';
+import { DigestSetting } from '@/components/account/DigestSetting';
 import { buttonClassName } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { getDb } from '@/db/client';
 import { listOwnedCookbooks } from '@/lib/account';
+import { isDigestOn } from '@/lib/digest/data';
+import { getT } from '@/lib/i18n/server';
 import { requireUser } from '@/lib/session';
 
 export const metadata: Metadata = { title: 'Your account' };
 
 export default async function AccountPage() {
   const user = await requireUser('/account');
-  const owned = await listOwnedCookbooks(await getDb(), user.id);
+  const db = await getDb();
+  const [owned, digestOn, t] = await Promise.all([
+    listOwnedCookbooks(db, user.id),
+    isDigestOn(db, user.id),
+    getT(),
+  ]);
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
@@ -34,6 +42,14 @@ export default async function AccountPage() {
           <Icon icon={Download} size="sm" />
           Download your data
         </a>
+      </section>
+
+      <section aria-labelledby="digest-heading" className="mt-10 border-t border-line pt-10">
+        <h2 id="digest-heading" className="text-xl">
+          {t('digest.heading')}
+        </h2>
+        <p className="mt-2 text-muted">{t('digest.description')}</p>
+        <DigestSetting on={digestOn} />
       </section>
 
       <section aria-labelledby="delete-heading" className="mt-10 border-t border-line pt-10">

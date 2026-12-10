@@ -2,8 +2,11 @@
 
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
+import { getDb } from '@/db/client';
 import { signOut } from '@/lib/auth';
+import { setDigestLocale } from '@/lib/digest/data';
 import { isLocale, LOCALE_COOKIE } from '@/lib/i18n/config';
+import { getCurrentUser } from '@/lib/session';
 
 export async function signOutAction() {
   await signOut({ redirectTo: '/sign-in' });
@@ -18,5 +21,8 @@ export async function setLocaleAction(locale: string) {
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
   });
+  // The weekly email (COOK-31) follows the language they now use.
+  const user = await getCurrentUser();
+  if (user) await setDigestLocale(await getDb(), user.id, locale);
   revalidatePath('/', 'layout');
 }
