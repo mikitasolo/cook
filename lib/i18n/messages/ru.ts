@@ -648,5 +648,9 @@ export const ru: Record<MessageKey, Message> = {
   'account.deleteMine': 'Удалить мой аккаунт',
   'account.err.export': 'Войдите, чтобы скачать свои данные.',
 
+  // Restored (COOK-35)
+  'val.lettersNumbers': 'Только буквы, цифры и пробелы',
+  'lines.reorder': 'Переместить: {name}',
+
   'meta.description': 'Закрытая кулинарная книга для вашей семьи.',
 };

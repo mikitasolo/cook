@@ -604,6 +604,10 @@ export const en = {
   'account.deleteMine': 'Delete my account',
   'account.err.export': 'Sign in to download your data.',
 
+  // Restored (COOK-35)
+  'val.lettersNumbers': 'Use letters, numbers and spaces',
+  'lines.reorder': 'Reorder {name}',
+
   // Page descriptions
   'meta.description': 'A private cookbook for your family.',
 } satisfies Record<string, Message>;
