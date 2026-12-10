@@ -7,7 +7,7 @@ import { RatingBadge } from '@/components/ui/StarRating';
 import { formatCalendarDate } from '@/lib/calendarDate';
 import { cn } from '@/lib/cn';
 import { coverClass } from '@/lib/coverHue';
-import { plural } from '@/lib/plural';
+import { tEn, type Translate } from '@/lib/i18n/translate';
 import type { RecipeSummary } from '@/lib/recipes/data';
 import { formatMinutes, totalMinutes } from '@/lib/recipes/format';
 
@@ -19,9 +19,11 @@ import { formatMinutes, totalMinutes } from '@/lib/recipes/format';
 export function RecipeCard({
   recipe,
   currentYear,
+  t = tEn,
 }: {
   recipe: RecipeSummary;
   currentYear?: number;
+  t?: Translate;
 }) {
   const total = totalMinutes(recipe.prepMinutes, recipe.cookMinutes);
   const initial = Array.from(recipe.title.trim())[0]?.toLocaleUpperCase() ?? '';
@@ -67,10 +69,14 @@ export function RecipeCard({
             <RatingBadge rating={recipe.stats.averageRating} count={recipe.stats.ratingCount} />
           )}
           {recipe.stats.lastCookedOn ? (
-            <span>Cooked {formatCalendarDate(recipe.stats.lastCookedOn, currentYear)}</span>
+            <span>
+              {t('card.cooked', {
+                date: formatCalendarDate(recipe.stats.lastCookedOn, currentYear, t.locale),
+              })}
+            </span>
           ) : (
             recipe.ingredientCount > 0 && (
-              <span>{plural(recipe.ingredientCount, 'ingredient')}</span>
+              <span>{t('card.ingredients', { count: recipe.ingredientCount })}</span>
             )
           )}
         </p>

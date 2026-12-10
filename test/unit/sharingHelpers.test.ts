@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { clearPendingInvite, savePendingInvite, takePendingInvite } from '@/lib/pendingInvite';
-import { inDays } from '@/lib/relativeDays';
+import { daysUntil } from '@/lib/relativeDays';
 
 afterEach(() => localStorage.clear());
 
@@ -22,13 +22,13 @@ describe('pending invite', () => {
   });
 });
 
-describe('inDays', () => {
+describe('daysUntil', () => {
   const now = new Date('2026-12-09T12:00:00Z');
   it.each([
-    ['2026-12-09T11:00:00Z', 'today'],
-    ['2026-12-10T10:00:00Z', 'tomorrow'],
-    ['2026-12-23T12:00:00Z', 'in 14 days'],
-  ])('%s → %s', (when, text) => {
-    expect(inDays(new Date(when), now)).toBe(text);
+    ['2026-12-09T11:00:00Z', 0],
+    ['2026-12-10T10:00:00Z', 1],
+    ['2026-12-23T12:00:00Z', 14],
+  ])('%s → %s', (when, days) => {
+    expect(daysUntil(new Date(when), now)).toBe(days);
   });
 });

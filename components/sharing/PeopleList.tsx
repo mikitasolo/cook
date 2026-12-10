@@ -14,6 +14,7 @@ import { Select } from '@/components/ui/Select';
 import { useToast } from '@/components/ui/Toast';
 import type { CookbookRole } from '@/lib/access';
 import { initials } from '@/lib/initials';
+import { useT } from '@/lib/i18n/client';
 import { roleLabel } from '@/lib/roleLabel';
 
 export interface PersonView {
@@ -35,6 +36,7 @@ export function PeopleList({ cookbookId, people, viewerId, viewerRole }: Props) 
   const [leaving, setLeaving] = useState(false);
   const [pending, startTransition] = useTransition();
   const { showToast } = useToast();
+  const t = useT();
   const isOwner = viewerRole === 'owner';
 
   const run = (
@@ -45,7 +47,7 @@ export function PeopleList({ cookbookId, people, viewerId, viewerRole }: Props) 
     startTransition(async () => {
       const result = await action();
       after?.();
-      showToast(result.ok ? success : (result.error ?? 'Something went wrong.'), {
+      showToast(result.ok ? success : (result.error ?? t('common.wentWrong')), {
         tone: result.ok ? 'success' : 'error',
       });
     });
@@ -53,11 +55,11 @@ export function PeopleList({ cookbookId, people, viewerId, viewerRole }: Props) 
   return (
     <section aria-labelledby="people-heading">
       <h2 id="people-heading" className="text-xl">
-        People
+        {t('people.heading')}
       </h2>
       <ul className="mt-3 divide-y divide-line rounded-xl border border-line bg-surface">
         {people.map((person) => {
-          const name = person.name ?? 'Someone';
+          const name = person.name ?? t('common.someone');
           const you = person.userId === viewerId;
           return (
             <li
@@ -72,35 +74,37 @@ export function PeopleList({ cookbookId, people, viewerId, viewerRole }: Props) 
               </span>
               <span className="min-w-[10rem] flex-1 font-medium [overflow-wrap:break-word]">
                 {name}
-                {you && <span className="font-normal text-muted"> (you)</span>}
+                {you && <span className="font-normal text-muted"> {t('people.you')}</span>}
               </span>
               {isOwner && person.role !== 'owner' ? (
                 <div className="ml-12 flex items-center gap-1 sm:ml-0">
                   <div className="w-36">
                     <Select
-                      aria-label={`What ${name} can do`}
+                      aria-label={t('people.whatCanDo', { name })}
                       value={person.role}
                       disabled={pending}
                       onChange={(e) =>
                         run(
                           () => changeRoleAction(cookbookId, person.userId, e.target.value),
-                          `${name} now ${e.target.value === 'editor' ? 'can edit' : 'can view'}`
+                          t(e.target.value === 'editor' ? 'people.nowEdit' : 'people.nowView', {
+                            name,
+                          })
                         )
                       }
                       className="h-10"
                     >
-                      <option value="viewer">Can view</option>
-                      <option value="editor">Can edit</option>
+                      <option value="viewer">{t('role.viewer')}</option>
+                      <option value="editor">{t('role.editor')}</option>
                     </Select>
                   </div>
                   <IconButton
                     icon={UserMinus}
-                    label={`Remove ${name}`}
+                    label={t('people.remove', { name })}
                     onClick={() => setRemoving(person)}
                   />
                 </div>
               ) : (
-                <span className="text-sm text-muted">{roleLabel(person.role)}</span>
+                <span className="text-sm text-muted">{roleLabel(person.role, t)}</span>
               )}
             </li>
           );
@@ -115,7 +119,7 @@ export function PeopleList({ cookbookId, people, viewerId, viewerRole }: Props) 
           className="mt-4"
           onClick={() => setLeaving(true)}
         >
-          Leave cookbook
+          {t('people.leave')}
         </Button>
       )}
 
@@ -124,8 +128,12 @@ export function PeopleList({ cookbookId, people, viewerId, viewerRole }: Props) 
         onClose={() => setRemoving(null)}
         busy={pending}
         size="sm"
-        title={`Remove ${removing?.name ?? 'them'}?`}
-        description="They lose access to this cookbook. Recipes they added and their cook log stay."
+        title={
+          removing?.name
+            ? t('people.removeTitle', { name: removing.name })
+            : t('people.removeTitleAnon')
+        }
+        description={t('people.removeBody')}
         footer={
           <>
             <Button
@@ -135,7 +143,7 @@ export function PeopleList({ cookbookId, people, viewerId, viewerRole }: Props) 
               disabled={pending}
               autoFocus
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               variant="danger"
@@ -145,12 +153,14 @@ export function PeopleList({ cookbookId, people, viewerId, viewerRole }: Props) 
                 removing &&
                 run(
                   () => removeMemberAction(cookbookId, removing.userId),
-                  `${removing.name ?? 'They'} removed`,
+                  removing.name
+                    ? t('people.removed', { name: removing.name })
+                    : t('people.removedAnon'),
                   () => setRemoving(null)
                 )
               }
             >
-              Remove
+              {t('common.remove')}
             </Button>
           </>
         }
@@ -160,8 +170,8 @@ export function PeopleList({ cookbookId, people, viewerId, viewerRole }: Props) 
         onClose={() => setLeaving(false)}
         busy={pending}
         size="sm"
-        title="Leave this cookbook?"
-        description="You won’t see its recipes any more. What you added stays. To come back you’ll need a new invite."
+        title={t('people.leaveTitle')}
+        description={t('people.leaveBody')}
         footer={
           <>
             <Button
@@ -171,7 +181,7 @@ export function PeopleList({ cookbookId, people, viewerId, viewerRole }: Props) 
               disabled={pending}
               autoFocus
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               variant="danger"
@@ -187,7 +197,7 @@ export function PeopleList({ cookbookId, people, viewerId, viewerRole }: Props) 
                 })
               }
             >
-              {pending ? 'Leaving…' : 'Leave'}
+              {pending ? t('people.leaving') : t('people.leaveButton')}
             </Button>
           </>
         }

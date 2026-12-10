@@ -1,3 +1,5 @@
+import { tEn, type Translate } from '@/lib/i18n/translate';
+
 /**
  * What the activity feed says about who did something. Pure, so the page and
  * its tests agree. People are named by display name only, never email.
@@ -9,9 +11,9 @@ export interface ActivityActor {
   mine: boolean;
 }
 
-export function actorLabel({ actorName, mine }: ActivityActor): string {
-  if (mine) return 'You';
-  return actorName?.trim() || 'Someone';
+export function actorLabel({ actorName, mine }: ActivityActor, t: Translate = tEn): string {
+  if (mine) return t('common.you');
+  return actorName?.trim() || t('common.someone');
 }
 
 /** The UTC calendar day of a moment, for showing when something happened. */

@@ -20,7 +20,7 @@ export function LocalDay({ at, currentYear }: { at: string; currentYear: number 
   );
   return (
     <time dateTime={day} className="text-sm text-muted">
-      {formatCalendarDate(day, currentYear, locale === 'en' ? 'en-GB' : locale)}
+      {formatCalendarDate(day, currentYear, locale)}
     </time>
   );
 }

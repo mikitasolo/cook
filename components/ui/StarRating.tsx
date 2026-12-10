@@ -3,8 +3,9 @@
 import { Star } from 'lucide-react';
 import { useRef, type KeyboardEvent } from 'react';
 import { cn } from '@/lib/cn';
+import { useT } from '@/lib/i18n/client';
 
-const LABELS = ['Not great', 'Okay', 'Good', 'Very good', 'Loved it'];
+const STARS = [1, 2, 3, 4, 5] as const;
 
 interface StarRatingProps {
   value: number | null;
@@ -17,6 +18,7 @@ interface StarRatingProps {
  * and select, picking the selected star again clears it.
  */
 export function StarRating({ value, onChange, label }: StarRatingProps) {
+  const t = useT();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const focusIndex = (value ?? 1) - 1;
 
@@ -40,8 +42,9 @@ export function StarRating({ value, onChange, label }: StarRatingProps) {
   return (
     <div className="flex items-center gap-3">
       <div role="radiogroup" aria-label={label} className="flex">
-        {LABELS.map((starLabel, index) => {
-          const n = index + 1;
+        {STARS.map((n) => {
+          const index = n - 1;
+          const starLabel = t(`rating.${n}`);
           const filled = value !== null && n <= value;
           return (
             <button
@@ -52,7 +55,7 @@ export function StarRating({ value, onChange, label }: StarRatingProps) {
               type="button"
               role="radio"
               aria-checked={value === n}
-              aria-label={`${n} of 5, ${starLabel.toLowerCase()}`}
+              aria-label={t('rating.star', { n, label: starLabel.toLocaleLowerCase(t.locale) })}
               tabIndex={index === focusIndex ? 0 : -1}
               onClick={() => onChange(value === n ? null : n)}
               onKeyDown={(event) => onKeyDown(event, index)}
@@ -69,7 +72,7 @@ export function StarRating({ value, onChange, label }: StarRatingProps) {
         })}
       </div>
       <span className="text-sm text-muted" aria-hidden>
-        {value ? LABELS[value - 1] : 'No rating'}
+        {value ? t(`rating.${value as 1 | 2 | 3 | 4 | 5}`) : t('rating.none')}
       </span>
     </div>
   );
@@ -77,7 +80,10 @@ export function StarRating({ value, onChange, label }: StarRatingProps) {
 
 /** A rating shown, not picked: "★ 4.3" with a full text alternative. */
 export function RatingBadge({ rating, count }: { rating: number; count?: number }) {
-  const text = `Rated ${rating.toFixed(1)} out of 5${count ? ` from ${count} ${count === 1 ? 'rating' : 'ratings'}` : ''}`;
+  const t = useT();
+  const text = count
+    ? t('rating.badgeCount', { rating: rating.toFixed(1), count })
+    : t('rating.badge', { rating: rating.toFixed(1) });
   return (
     <span className="inline-flex items-center gap-1" title={text}>
       <Star size={16} strokeWidth={1.5} aria-hidden className="fill-star text-star" />
@@ -89,8 +95,9 @@ export function RatingBadge({ rating, count }: { rating: number; count?: number 
 
 /** Five stars for a single entry's rating. */
 export function Stars({ value }: { value: number }) {
+  const t = useT();
   return (
-    <span className="inline-flex" role="img" aria-label={`${value} out of 5`}>
+    <span className="inline-flex" role="img" aria-label={t('rating.stars', { value })}>
       {[1, 2, 3, 4, 5].map((n) => (
         <Star
           key={n}

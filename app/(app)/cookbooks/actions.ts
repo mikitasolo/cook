@@ -9,12 +9,10 @@ import { confirmsName, cookbookNameSchema } from '@/lib/cookbookName';
 import { createCookbook, deleteCookbook, renameCookbook } from '@/lib/cookbooks';
 import { lockPhotoUrlsOfCookbook } from '@/lib/photos/data';
 import { getPhotoStorage } from '@/lib/photos/storage';
+import { getT } from '@/lib/i18n/server';
 import { getCurrentUser } from '@/lib/session';
 
 export type FormState = { error: string | null };
-
-const GONE = "This cookbook isn't available any more.";
-const OWNER_ONLY = 'Only the owner can do that.';
 
 async function signedInUserId(): Promise<string> {
   const user = await getCurrentUser();
@@ -27,8 +25,9 @@ export async function createCookbookAction(
   formData: FormData
 ): Promise<FormState> {
   const userId = await signedInUserId();
+  const t = await getT();
   const name = cookbookNameSchema.safeParse(String(formData.get('name') ?? ''));
-  if (!name.success) return { error: name.error.issues[0]?.message ?? 'Give it a name' };
+  if (!name.success) return { error: t.text(name.error.issues[0]?.message ?? 'Give it a name') };
 
   const cookbook = await createCookbook(await getDb(), userId, name.data);
   revalidatePath('/');
@@ -41,12 +40,14 @@ export async function renameCookbookAction(
 ): Promise<FormState> {
   const userId = await signedInUserId();
   const db = await getDb();
+  const t = await getT();
   const cookbookId = String(formData.get('cookbookId') ?? '');
   const result = await authorizeCookbook(db, userId, cookbookId, 'manage');
-  if (!result.ok) return { error: result.reason === 'forbidden' ? OWNER_ONLY : GONE };
+  if (!result.ok)
+    return { error: result.reason === 'forbidden' ? t('err.ownerOnly') : t('err.gone') };
 
   const name = cookbookNameSchema.safeParse(String(formData.get('name') ?? ''));
-  if (!name.success) return { error: name.error.issues[0]?.message ?? 'Give it a name' };
+  if (!name.success) return { error: t.text(name.error.issues[0]?.message ?? 'Give it a name') };
 
   await renameCookbook(db, cookbookId, name.data);
   revalidatePath('/');
@@ -60,12 +61,14 @@ export async function deleteCookbookAction(
 ): Promise<FormState> {
   const userId = await signedInUserId();
   const db = await getDb();
+  const t = await getT();
   const cookbookId = String(formData.get('cookbookId') ?? '');
   const result = await authorizeCookbook(db, userId, cookbookId, 'manage');
-  if (!result.ok) return { error: result.reason === 'forbidden' ? OWNER_ONLY : GONE };
+  if (!result.ok)
+    return { error: result.reason === 'forbidden' ? t('err.ownerOnly') : t('err.gone') };
 
   if (!confirmsName(String(formData.get('confirmation') ?? ''), result.access.cookbook.name)) {
-    return { error: 'Type the cookbook’s name exactly to delete it' };
+    return { error: t('cookbook.err.confirm') };
   }
 
   // Every recipe's and log entry's photos; rows cascade, files go after commit.

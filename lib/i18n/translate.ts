@@ -6,7 +6,12 @@ import type { Message } from './messages/types';
 const CATALOGS: Record<Locale, Partial<Record<MessageKey, Message>>> = { en, ru };
 
 export type Params = Record<string, string | number>;
-export type Translate = (key: MessageKey, params?: Params) => string;
+export type Translate = ((key: MessageKey, params?: Params) => string) & {
+  /** The language this translator speaks (for Intl: dates, lists). */
+  locale: Locale;
+  /** A fixed English sentence from outside the catalog (a schema message) in this language, if the catalog has it. */
+  text: (message: string) => string;
+};
 
 /**
  * Looks a message up: the locale's own, else English, else the key itself (so a
@@ -34,5 +39,30 @@ export function translate(locale: Locale, key: MessageKey, params: Params = {}):
 }
 
 export function translator(locale: Locale): Translate {
-  return (key, params) => translate(locale, key, params);
+  return Object.assign((key: MessageKey, params?: Params) => translate(locale, key, params), {
+    locale,
+    text: (message: string) => localizeText(locale, message),
+  });
+}
+
+/** The English translator: the default for presentational components rendered without one (tests). */
+export const tEn = translator('en');
+
+let REVERSE: Map<string, MessageKey> | undefined;
+
+/**
+ * A fixed English sentence (a validation message from a schema, say) in the
+ * locale's language: found by its English text in the catalog, else returned
+ * as it is. Keeps schemas free of the i18n layer.
+ */
+export function localizeText(locale: Locale, text: string): string {
+  if (locale === DEFAULT_LOCALE) return text;
+  if (!REVERSE) {
+    REVERSE = new Map();
+    for (const [key, value] of Object.entries(en) as [MessageKey, Message][]) {
+      if (typeof value === 'string' && !REVERSE.has(value)) REVERSE.set(value, key);
+    }
+  }
+  const key = REVERSE.get(text);
+  return key ? translate(locale, key) : text;
 }

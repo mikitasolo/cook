@@ -9,13 +9,17 @@ import { getDb } from '@/db/client';
 import { can, getCookbookAccess } from '@/lib/access';
 import { listLiveInvites } from '@/lib/invites';
 import { listPeople } from '@/lib/members';
-import { inDays } from '@/lib/relativeDays';
+import { daysUntil } from '@/lib/relativeDays';
+import { getT } from '@/lib/i18n/server';
 import { requireUser } from '@/lib/session';
 
-export const metadata: Metadata = { title: 'People' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getT())('people.heading') };
+}
 
 export default async function PeoplePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const t = await getT();
   const user = await requireUser(`/cookbooks/${id}/people`);
   const db = await getDb();
   const access = await getCookbookAccess(db, user.id, id);
@@ -34,7 +38,7 @@ export default async function PeoplePage({ params }: { params: Promise<{ id: str
         {cookbook.name}
       </Link>
       <h1 className="mt-3 text-3xl sm:text-4xl">
-        {can(role, 'manage') ? 'Share this cookbook' : 'Who’s in this cookbook'}
+        {can(role, 'manage') ? t('people.shareTitle') : t('people.viewTitle')}
       </h1>
       <div className="mt-8 space-y-10">
         {can(role, 'manage') && (
@@ -44,7 +48,7 @@ export default async function PeoplePage({ params }: { params: Promise<{ id: str
             live={live.map((invite) => ({
               id: invite.id,
               role: invite.role,
-              expiresIn: inDays(invite.expiresAt),
+              daysLeft: daysUntil(invite.expiresAt),
             }))}
           />
         )}
