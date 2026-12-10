@@ -53,9 +53,11 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['@electric-sql/pglite'],
   // Next's tracing copies sharp's binding but not the libvips it links, so on
   // Vercel the first import crashes (Wishlist's WIS-156). Ship libvips with the
-  // one route that runs sharp.
+  // routes that run sharp: uploads, and the new-recipe page, whose import action
+  // re-encodes the page's photo (COOK-28). Keys are picomatch globs: brackets escaped.
   outputFileTracingIncludes: {
     '/api/photos': ['./node_modules/@img/sharp-libvips-*/lib/**/*'],
+    '/cookbooks/\\[id\\]/recipes/new': ['./node_modules/@img/sharp-libvips-*/lib/**/*'],
   },
   images: {
     // Photos come from our Vercel Blob store (public, under uploads/), or from

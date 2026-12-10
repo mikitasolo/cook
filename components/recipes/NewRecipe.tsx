@@ -6,7 +6,9 @@ import type { ImportRecipeResult } from '@/app/(app)/recipes/importActions';
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
+import type { PhotoView } from '@/lib/photos/data';
 import type { FieldErrors } from '@/lib/recipes/types';
+import { releaseUpload } from './PhotosEditor';
 import { EMPTY_DRAFT, RecipeForm, type RecipeDraft } from './RecipeForm';
 
 interface NewRecipeProps {
@@ -25,13 +27,19 @@ export function NewRecipe({ importRecipe, onSave, cancelHref, tagSuggestions }: 
   const [initial, setInitial] = useState<RecipeDraft>(EMPTY_DRAFT);
   // A new key remounts the form with the imported draft as its starting point.
   const [formKey, setFormKey] = useState(0);
+  // The form's unsaved uploads: an import's photo, and any added since.
+  const [fresh, setFresh] = useState(() => new Set<string>());
 
   return (
     <div className="space-y-10">
       <ImportFromWeb
         importRecipe={importRecipe}
-        onImported={(recipe) => {
-          setInitial({ ...EMPTY_DRAFT, ...recipe });
+        onImported={(recipe, photo) => {
+          // Another import replaces the form: its unsaved uploads go back (a
+          // no-op for one already removed).
+          fresh.forEach(releaseUpload);
+          setFresh(new Set(photo ? [photo.id] : []));
+          setInitial({ ...EMPTY_DRAFT, ...recipe, photos: photo ? [photo] : [] });
           setFormKey((key) => key + 1);
         }}
       />
@@ -43,6 +51,7 @@ export function NewRecipe({ importRecipe, onSave, cancelHref, tagSuggestions }: 
         submitLabel="Save recipe"
         tagSuggestions={tagSuggestions}
         startDirty={formKey > 0}
+        fresh={fresh}
       />
     </div>
   );
@@ -53,7 +62,10 @@ export function ImportFromWeb({
   onImported,
 }: {
   importRecipe: NewRecipeProps['importRecipe'];
-  onImported: (recipe: Extract<ImportRecipeResult, { ok: true }>['recipe']) => void;
+  onImported: (
+    recipe: Extract<ImportRecipeResult, { ok: true }>['recipe'],
+    photo: PhotoView | null
+  ) => void;
 }) {
   const [url, setUrl] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -79,10 +91,11 @@ export function ImportFromWeb({
             result = { ok: false, error: 'Couldn’t import that page. Try again in a moment.' };
           }
           if (result.ok) {
-            onImported(result.recipe);
+            onImported(result.recipe, result.photo ?? null);
             setImported(
               `Filled in from ${result.host}.` +
                 (result.shortened ? ' Some long parts were shortened to fit.' : '') +
+                (result.photoNote ? ` ${result.photoNote}` : '') +
                 ' Check everything before you save.'
             );
             setUrl('');

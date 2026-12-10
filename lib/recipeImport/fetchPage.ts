@@ -4,11 +4,12 @@ import { request } from 'node:https';
 import type { LookupFunction } from 'node:net';
 import type { Readable } from 'node:stream';
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
+import { MAX_UPLOAD_BYTES } from '@/lib/photos/process';
 import { checkImportUrl, isPublicAddress } from './addressGuard';
 
 /**
- * Fetches a recipe page for import, from the server only, and only from the
- * public internet (the SSRF rules are in addressGuard.ts):
+ * Fetches a recipe page for import, and then its photo, from the server only,
+ * and only from the public internet (the SSRF rules are in addressGuard.ts):
  *
  * - every URL, the pasted one and each redirect target, passes `checkImportUrl`
  *   (https, default port, no credentials, public IP literal or a real name);
@@ -16,14 +17,20 @@ import { checkImportUrl, isPublicAddress } from './addressGuard';
  *   request, so the address that's checked is the address that's dialled (no
  *   window for DNS rebinding between a check and the fetch);
  * - redirects are followed by hand, at most `MAX_REDIRECTS`;
- * - one deadline for the whole thing, HTML content types only, and a cap on
- *   the decompressed body.
+ * - one deadline for the whole thing, the expected content types only (HTML
+ *   for a page, the four photo formats for its image), and a cap on the
+ *   decompressed body.
  */
 
 export const MAX_REDIRECTS = 5;
 export const FETCH_TIMEOUT_MS = 10_000;
 /** Recipe pages are big (inline scripts and styles); JSON-LD is usually early. */
 export const MAX_PAGE_BYTES = 3 * 1024 * 1024;
+/** A recipe's photo: no bigger than a photo someone uploads. */
+export const MAX_IMAGE_BYTES = MAX_UPLOAD_BYTES;
+
+const ACCEPT_HTML = 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1';
+const ACCEPT_IMAGE = 'image/avif,image/webp,image/png,image/jpeg;q=0.9';
 
 export type FetchFailure =
   | 'invalid' // not a URL we fetch
@@ -33,6 +40,7 @@ export type FetchFailure =
   | 'http' // the site answered an error
   | 'too-many-redirects'
   | 'not-html'
+  | 'not-image'
   | 'too-large';
 
 export class PageFetchError extends Error {
@@ -95,9 +103,9 @@ export interface HopResponse {
 }
 
 /** One request, no redirects followed. Injectable for tests. */
-export type Hop = (url: URL, signal: AbortSignal) => Promise<HopResponse>;
+export type Hop = (url: URL, signal: AbortSignal, accept?: string) => Promise<HopResponse>;
 
-export const httpsHop: Hop = (url, signal) =>
+export const httpsHop: Hop = (url, signal, accept = ACCEPT_HTML) =>
   new Promise((resolve, reject) => {
     const req = request(
       url,
@@ -108,7 +116,7 @@ export const httpsHop: Hop = (url, signal) =>
         // A fresh connection each time: a pooled socket would skip the lookup.
         agent: false,
         headers: {
-          accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
+          accept,
           'accept-encoding': 'gzip, deflate, br',
           'user-agent': 'Mozilla/5.0 (compatible; CookRecipeImport/1.0)',
         },
@@ -131,15 +139,64 @@ export const httpsHop: Hop = (url, signal) =>
     req.end();
   });
 
+interface FetchOptions {
+  hop?: Hop;
+  timeoutMs?: number;
+  maxBytes?: number;
+}
+
 /** The page's HTML and the URL it finally came from. */
 export async function fetchRecipePage(
   pasted: string,
-  {
-    hop = httpsHop,
-    timeoutMs = FETCH_TIMEOUT_MS,
-    maxBytes = MAX_PAGE_BYTES,
-  }: { hop?: Hop; timeoutMs?: number; maxBytes?: number } = {}
+  { hop = httpsHop, timeoutMs = FETCH_TIMEOUT_MS, maxBytes = MAX_PAGE_BYTES }: FetchOptions = {}
 ): Promise<{ html: string; url: URL }> {
+  const { bytes, contentType, url } = await fetchGuarded(pasted, {
+    hop,
+    timeoutMs,
+    maxBytes,
+    accept: ACCEPT_HTML,
+    isWanted: isHtml,
+    wrongType: 'not-html',
+  });
+  return { html: decode(bytes, contentType), url };
+}
+
+/**
+ * A recipe page's photo, as bytes, through the same guard as the page. Only
+ * the four photo content types are read; the bytes are only ever input for
+ * `processPhoto`, which sniffs and re-encodes them (never stored or served as
+ * they came).
+ */
+export async function fetchRecipeImage(
+  imageUrl: string,
+  { hop = httpsHop, timeoutMs = FETCH_TIMEOUT_MS, maxBytes = MAX_IMAGE_BYTES }: FetchOptions = {}
+): Promise<{ bytes: Buffer; url: URL }> {
+  const { bytes, url } = await fetchGuarded(imageUrl, {
+    hop,
+    timeoutMs,
+    maxBytes,
+    accept: ACCEPT_IMAGE,
+    isWanted: isPhotoType,
+    wrongType: 'not-image',
+  });
+  return { bytes, url };
+}
+
+async function fetchGuarded(
+  pasted: string,
+  {
+    hop,
+    timeoutMs,
+    maxBytes,
+    accept,
+    isWanted,
+    wrongType,
+  }: Required<FetchOptions> & {
+    accept: string;
+    isWanted: (contentType: string | null) => boolean;
+    wrongType: FetchFailure;
+  }
+): Promise<{ bytes: Buffer; contentType: string | null; url: URL }> {
   const signal = AbortSignal.timeout(timeoutMs);
   let check = checkImportUrl(pasted);
 
@@ -150,7 +207,7 @@ export async function fetchRecipePage(
 
     let res: HopResponse;
     try {
-      res = await hop(url, signal);
+      res = await hop(url, signal, accept);
     } catch (error) {
       throw toFetchError(error, signal);
     }
@@ -174,12 +231,12 @@ export async function fetchRecipePage(
       res.body.destroy();
       throw new PageFetchError('http');
     }
-    if (!isHtml(res.contentType)) {
+    if (!isWanted(res.contentType)) {
       res.body.destroy();
-      throw new PageFetchError('not-html');
+      throw new PageFetchError(wrongType);
     }
     const bytes = await readCapped(res, maxBytes, signal);
-    return { html: decode(bytes, res.contentType), url };
+    return { bytes, contentType: res.contentType, url };
   }
 }
 
@@ -196,6 +253,14 @@ function toFetchError(error: unknown, signal: AbortSignal): PageFetchError {
 export function isHtml(contentType: string | null): boolean {
   const type = contentType?.split(';')[0].trim().toLowerCase();
   return type === 'text/html' || type === 'application/xhtml+xml';
+}
+
+const PHOTO_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/avif']);
+
+/** The content types a photo is read from: JPEG, PNG, WebP, AVIF (never SVG). */
+export function isPhotoType(contentType: string | null): boolean {
+  const type = contentType?.split(';')[0].trim().toLowerCase();
+  return !!type && PHOTO_TYPES.has(type);
 }
 
 async function readCapped(res: HopResponse, maxBytes: number, signal: AbortSignal) {

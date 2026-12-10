@@ -1,7 +1,6 @@
 import { getDb } from '@/db/client';
-import { addUploadedPhoto, USER_PHOTO_QUOTA_BYTES, usedPhotoBytes } from '@/lib/photos/data';
-import { MAX_UPLOAD_BYTES, PhotoRejected, processPhoto } from '@/lib/photos/process';
-import { getPhotoStorage, photoKey } from '@/lib/photos/storage';
+import { storeUploadedPhoto } from '@/lib/photos/create';
+import { MAX_UPLOAD_BYTES } from '@/lib/photos/process';
 import { rateLimit, retryAfterText, tooManyRequests, userKey } from '@/lib/rateLimit';
 import { getCurrentUser } from '@/lib/session';
 
@@ -40,37 +39,21 @@ export async function POST(request: Request) {
   if (file.size > MAX_UPLOAD_BYTES)
     return Response.json({ error: 'Photos can be up to 10 MB.' }, { status: 413 });
 
-  let processed;
-  try {
-    processed = await processPhoto(Buffer.from(await file.arrayBuffer()));
-  } catch (error) {
-    if (error instanceof PhotoRejected) {
-      const tooBig = error.message === 'too-large';
-      return Response.json(
-        { error: tooBig ? 'Photos can be up to 10 MB.' : NOT_A_PHOTO },
-        { status: tooBig ? 413 : 400 }
-      );
-    }
-    throw error;
-  }
-
-  const db = await getDb();
-  if ((await usedPhotoBytes(db, user.id)) + processed.body.byteLength > USER_PHOTO_QUOTA_BYTES) {
+  const stored = await storeUploadedPhoto(
+    await getDb(),
+    user.id,
+    Buffer.from(await file.arrayBuffer())
+  );
+  if (stored.ok) return Response.json(stored.photo, { status: 201 });
+  if (stored.reason === 'quota') {
     return Response.json(
       { error: 'You’ve used all your photo space. Remove some photos first.' },
       { status: 413 }
     );
   }
-
-  const key = photoKey(user.id);
-  const { url } = await getPhotoStorage().put(key, processed.body, 'image/webp');
-  const photo = await addUploadedPhoto(db, {
-    ownerId: user.id,
-    storageKey: key,
-    url,
-    width: processed.width,
-    height: processed.height,
-    bytes: processed.body.byteLength,
-  });
-  return Response.json(photo, { status: 201 });
+  const tooBig = stored.reason === 'too-large';
+  return Response.json(
+    { error: tooBig ? 'Photos can be up to 10 MB.' : NOT_A_PHOTO },
+    { status: tooBig ? 413 : 400 }
+  );
 }

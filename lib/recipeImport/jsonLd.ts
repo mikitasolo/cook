@@ -101,13 +101,97 @@ export function recipeFromHtml(
   sourceUrl: string,
   makeId: () => string = () => crypto.randomUUID()
 ): ImportedRecipe | null {
+  return recipePageFromHtml(html, sourceUrl, makeId)?.recipe ?? null;
+}
+
+/**
+ * The page's recipe and the address of its photo (`imageUrl`, null when it
+ * lists none we'd fetch). The address is for the server to fetch and re-host;
+ * it never reaches the form, so the browser never loads it (no hotlinking).
+ */
+export function recipePageFromHtml(
+  html: string,
+  sourceUrl: string,
+  makeId: () => string = () => crypto.randomUUID()
+): { recipe: ImportedRecipe; imageUrl: string | null } | null {
   for (const block of jsonLdBlocks(html)) {
     const node = findRecipeNode(block);
     if (!node) continue;
     const recipe = recipeFromNode(node, sourceUrl, makeId);
-    if (recipe) return recipe;
+    if (recipe) {
+      return { recipe, imageUrl: recipeImageUrl(node.image, sourceUrl, graphNodes(block)) };
+    }
   }
   return null;
+}
+
+/** The block's nodes by `@id` (top level, a list, or `@graph`), for `image` references. */
+function graphNodes(block: Json): Map<string, JsonObject> {
+  const byId = new Map<string, JsonObject>();
+  const top = Array.isArray(block) ? block : [block];
+  for (const item of top) {
+    const nodes =
+      isObject(item) && Array.isArray(item['@graph']) ? [item, ...item['@graph']] : [item];
+    for (const node of nodes) {
+      if (isObject(node) && typeof node['@id'] === 'string' && !byId.has(node['@id'])) {
+        byId.set(node['@id'], node);
+      }
+    }
+  }
+  return byId;
+}
+
+/** Image entries looked at; real pages list one to a handful. */
+const MAX_IMAGES = 20;
+
+/**
+ * The recipe's photo from its `image`: a URL, an `ImageObject` (`url` or
+ * `contentUrl`, maybe `width` and `height`), or a list of either. The largest
+ * listed by its stated size, else the first. An `{ "@id": … }` reference is
+ * looked up in the block's other nodes (`graph`; Yoast-style pages do this).
+ * Relative addresses resolve against the page; only https ones count (the
+ * fetch guard checks the rest).
+ */
+export function recipeImageUrl(
+  value: Json | undefined,
+  pageUrl: string,
+  graph: Map<string, JsonObject> = new Map()
+): string | null {
+  const candidates: { url: string; area: number }[] = [];
+  const add = (entry: Json | undefined) => {
+    if (candidates.length >= MAX_IMAGES) return;
+    let item = entry;
+    if (isObject(item) && !item.url && !item.contentUrl && typeof item['@id'] === 'string') {
+      item = graph.get(item['@id']) ?? item;
+    }
+    let raw = '';
+    let area = 0;
+    if (typeof item === 'string') raw = firstText(item);
+    else if (isObject(item)) {
+      raw = firstText(item.url) || firstText(item.contentUrl);
+      area = dimension(item.width) * dimension(item.height);
+    }
+    if (!raw) return;
+    let url: URL;
+    try {
+      url = new URL(raw.trim(), pageUrl);
+    } catch {
+      return;
+    }
+    if (url.protocol !== 'https:') return;
+    candidates.push({ url: url.href, area });
+  };
+  for (const item of Array.isArray(value) ? value : [value]) add(item);
+  if (!candidates.length) return null;
+  // Stable: with no sizes given (or equal ones) the first listed wins.
+  return candidates.reduce((best, next) => (next.area > best.area ? next : best)).url;
+}
+
+/** A stated pixel size: 1200, "1200", "1200px" or `{ "value": 1200 }`; 0 when unknown. */
+function dimension(value: Json | undefined): number {
+  const raw = isObject(value) ? value.value : value;
+  const n = typeof raw === 'number' ? raw : typeof raw === 'string' ? parseFloat(raw) : NaN;
+  return Number.isFinite(n) && n > 0 && n < 100_000 ? n : 0;
 }
 
 export function recipeFromNode(
