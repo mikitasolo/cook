@@ -266,6 +266,25 @@ describe('attaching photos on save', () => {
     ).toEqual({ error: "This recipe isn't available any more." });
   });
 
+  // regression: the update touching no row (recipe deleted after the check) was
+  // not noticed, so with no photos to attach the save redirected as if it worked.
+  it('on edit answers "isn\'t available any more" when a save with no photos finds the recipe deleted', async () => {
+    const { owner, cookbookId } = await seedFamily();
+    const recipeId = await seedRecipe(cookbookId, owner);
+    signedInAs(owner);
+    const real = (await vi.importActual<typeof import('@/lib/access')>('@/lib/access'))
+      .getCookbookAccess;
+    vi.mocked(access.getCookbookAccess).mockImplementationOnce(async (...args) => {
+      const answer = await real(...args);
+      await testDb().delete(recipes).where(eq(recipes.id, recipeId));
+      return answer;
+    });
+
+    expect(await recipeActions.updateRecipeAction(recipeId, { ...draft, photos: [] })).toEqual({
+      error: "This recipe isn't available any more.",
+    });
+  });
+
   it('refuses more than eleven', async () => {
     const { owner, cookbookId } = await seedFamily();
     const ids = [];

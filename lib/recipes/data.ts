@@ -213,11 +213,13 @@ export async function updateRecipe(
   db: Db,
   recipeId: string,
   { photos: _photos, ...data }: RecipeData
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const updated = await db
     .update(recipes)
     .set({ ...data, searchText: buildSearchText(data), updatedAt: new Date() })
-    .where(eq(recipes.id, recipeId));
+    .where(eq(recipes.id, recipeId))
+    .returning({ id: recipes.id });
+  return updated.length === 1;
 }
 
 export async function deleteRecipe(db: Db, recipeId: string): Promise<void> {

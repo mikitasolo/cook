@@ -87,10 +87,11 @@ export async function updateRecipeAction(
   const parsed = recipeInputSchema.safeParse(input);
   if (!parsed.success) return { error: INVALID, fieldErrors: fieldErrors(parsed.error) };
 
-  let dropped: string[];
+  let dropped: string[] | null;
   try {
     dropped = await db.transaction(async (tx) => {
-      await updateRecipe(tx, recipeId, parsed.data);
+      // No row updated: the recipe was deleted after the check above.
+      if (!(await updateRecipe(tx, recipeId, parsed.data))) return null;
       return setRecipePhotos(tx, { recipeId, actorId: userId, photoIds: parsed.data.photos });
     });
   } catch (error) {
@@ -99,6 +100,7 @@ export async function updateRecipeAction(
     if (isForeignKeyViolation(error)) return { error: GONE };
     throw error;
   }
+  if (!dropped) return { error: GONE };
   // Free removed photos' files only once the save has committed.
   await getPhotoStorage().remove(dropped);
   revalidatePath(`/recipes/${recipeId}`);
