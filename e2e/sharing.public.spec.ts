@@ -51,6 +51,10 @@ test('share a cookbook with a link: a newcomer signs up through it, joins, gets 
   await expect(guest.getByRole('heading', { level: 1, name: 'My cookbook' })).toBeVisible();
   await expect(guest.getByText('Can view')).toBeVisible();
   await expect(guest.getByRole('link', { name: 'Add recipe' })).toHaveCount(0);
+  // The cookbook is shared now, so it shows its recent activity.
+  const activity = guest.getByRole('region', { name: 'Recent activity' });
+  await expect(activity.getByText('You joined the cookbook')).toBeVisible();
+  await expectAccessible(guest);
 
   // It's on their shelf, from Olga.
   await guest.getByRole('link', { name: 'Cook, home' }).click();

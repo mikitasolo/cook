@@ -2,6 +2,7 @@ import { CookingPot, Plus, Users } from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { ActivityFeed } from '@/components/cookbooks/ActivityFeed';
 import { CookbookActions } from '@/components/cookbooks/CookbookActions';
 import { RecipeCard } from '@/components/recipes/RecipeCard';
 import { SortSelect } from '@/components/recipes/SortSelect';
@@ -11,6 +12,7 @@ import { Icon } from '@/components/ui/Icon';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { getDb } from '@/db/client';
 import { can, getCookbookAccess } from '@/lib/access';
+import { getCookbookActivity } from '@/lib/activity/data';
 import { todayIn } from '@/lib/calendarDate';
 import { cookbookTags, listRecipes, parseSort } from '@/lib/recipes/data';
 import { normalizeTag } from '@/lib/recipes/search';
@@ -39,9 +41,10 @@ export default async function CookbookPage({ params, searchParams }: Props) {
   const { cookbook, role } = access;
   const sort = parseSort(query.sort);
   const tag = query.tag ? normalizeTag(query.tag) : null;
-  const [recipes, tags] = await Promise.all([
+  const [recipes, tags, activity] = await Promise.all([
     listRecipes(db, cookbook.id, { tag, sort }),
     cookbookTags(db, cookbook.id),
+    getCookbookActivity(db, user.id, cookbook.id),
   ]);
   const filtered = Boolean(tag);
   const currentYear = Number(todayIn('UTC').slice(0, 4));
@@ -113,6 +116,8 @@ export default async function CookbookPage({ params, searchParams }: Props) {
             : 'Recipes added here will show up for you.'}
         </EmptyState>
       )}
+
+      {activity?.shared && <ActivityFeed items={activity.items} currentYear={currentYear} />}
     </main>
   );
 }
