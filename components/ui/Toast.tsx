@@ -3,6 +3,7 @@
 import { CircleAlert, CircleCheck, X } from 'lucide-react';
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { useT } from '@/lib/i18n/client';
 import { Icon } from './Icon';
 
 type ToastTone = 'success' | 'error';
@@ -34,6 +35,7 @@ export function useToast(): ToastApi {
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const t = useT();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(1);
 
@@ -92,7 +94,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             )}
             <button
               type="button"
-              aria-label="Dismiss"
+              aria-label={t('ui.dismiss')}
               onClick={() => dismiss(toast.id)}
               className="inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2"
             >

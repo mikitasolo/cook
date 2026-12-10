@@ -134,6 +134,7 @@ Labels: one **Type** (Feature / Bug / Improvement / Tech debt — maps to the co
 
 - **A cookbook, not a dashboard**: colour only through tokens (`bg-surface`, `text-muted`, `text-accent`…), never raw palette classes; both themes AA-checked by `test/unit/contrast.test.ts`; Literata for titles, Onest for UI (both Cyrillic); the type scale only.
 - **Shared kit only** (`components/ui/`: `Button`, `IconButton`, `Field` + `Input`/`Textarea`/`Select`, `Dialog` on native `<dialog>`, `Menu`, `EmptyState`, `Skeleton`, `Toast`, `Icon` from Lucide in four sizes); see it all on `/dev/ui` (local only).
+- **Languages**: English and Russian, from `lib/i18n/` (catalogs in `messages/`, cookie `cook-locale`, `getT()` on the server, `useT()` on the client); copy on a translated screen goes into both catalogs. See ui.md.
 - **Avatar initials** are drawn by CSS (`content: attr(data-initials)`), so the account button's name stays "Account" (axe label-in-name).
 - **Layout**: signed-in pages under `app/(app)/` (header + account menu), sign-in/welcome under `app/(auth)/`; mobile-first; sentence case, "…" only on pending labels; visible focus everywhere; new screens get an axe scan in `e2e/a11y.public.spec.ts`.
 
