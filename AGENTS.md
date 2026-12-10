@@ -120,7 +120,7 @@ Labels: one **Type** (Feature / Bug / Improvement / Tech debt — maps to the co
 - **Scaling and unit conversion** are display-only (`lib/recipes/scale.ts`): stored quantities and units stay as typed, a quantity that isn't understood shows unchanged, unknown units are scaled but never converted.
 - **Copying** a recipe (`copyRecipeAction`) needs `read` on the source (checked first; unreadable = missing) and `editRecipes` on another cookbook, re-checked after the write; the copy is a new recipe by the copier with its search text rebuilt; its photos come as new files of the copier's (quota and `upload` limit apply; a failed copy frees them), the cook log stays.
 - **Favorites / want to cook** (`recipe_marks`): private to the person who marks; only on recipes they can open, re-checked with `canReadCookbookSql` in the same query on every read and in the insert, so losing access hides them.
-- **Meal plan** (`meal_plan_entries`): private to the planner, calendar days; same `canReadCookbookSql` re-check as marks; "Cooked it" makes one cook log entry per entry, under the entry's row lock.
+- **Meal plan** (`meal_plan_entries`): private to the planner or shared with the recipe's cookbook (`cookbook_id`), calendar days; same `canReadCookbookSql` re-check as marks; you remove what you added, the owner removes any shared entry; "Cooked it" makes one cook log entry per entry, for whoever taps it, under the entry's row lock.
 - **Cards** are the accessible-card pattern: only the title is the link, stretched over the card; meta sits outside it.
 
 ### [Backend & platform](docs/agents/backend.md)

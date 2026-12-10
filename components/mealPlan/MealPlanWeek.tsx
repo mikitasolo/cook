@@ -4,7 +4,7 @@ import { Check, ChefHat, ShoppingBasket, X } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
   cookFromPlanAction,
   removeFromPlanAction,
@@ -15,6 +15,7 @@ import { Icon } from '@/components/ui/Icon';
 import { IconButton } from '@/components/ui/IconButton';
 import { useToast } from '@/components/ui/Toast';
 import { todayIn, type CalendarDate } from '@/lib/calendarDate';
+import { cn } from '@/lib/cn';
 import { useLocale, useT } from '@/lib/i18n/client';
 import { addPlanToList } from '@/lib/mealPlan/shopping';
 import type { PlanEntry } from '@/lib/mealPlan/types';
@@ -35,11 +36,26 @@ function useToday(): CalendarDate {
   );
 }
 
+/** Which entries the week shows: all, the caller's own, or one cookbook's shared ones. */
+type PlanFilter = { kind: 'all' } | { kind: 'mine' } | { kind: 'cookbook'; id: string };
+
+function matches(entry: PlanEntry, filter: PlanFilter): boolean {
+  if (filter.kind === 'mine') return entry.mine;
+  if (filter.kind === 'cookbook') return entry.shared && entry.cookbookId === filter.id;
+  return true;
+}
+
+const chip =
+  'inline-flex h-8 items-center rounded-full border px-3 text-sm font-medium transition-colors';
+
 /**
- * The caller's own plan for one week, a day at a time: each planned recipe
- * links to itself, can be marked cooked on or after its day (one tap makes
- * the cook log entry) and taken off the plan. The whole week's ingredients go
- * to this browser's shopping list in one go.
+ * One week of the plan the caller sees, a day at a time: their own entries
+ * mixed with the shared entries of every cookbook they can open, filtered to
+ * all, theirs, or one cookbook's. Each planned recipe links to itself, can be
+ * marked cooked on or after its day (one tap makes the cook log entry, in the
+ * name of whoever taps it) and, if it's theirs or they own the cookbook it's
+ * shared with, taken off the plan. The ingredients of what's shown go to this
+ * browser's shopping list in one go.
  */
 export function MealPlanWeek({
   userId,
@@ -69,6 +85,19 @@ export function MealPlanWeek({
   }, [followToday, today, days, router]);
   // Entries with a save in flight: their buttons wait for it.
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  const [chosen, setFilter] = useState<PlanFilter>({ kind: 'all' });
+  // A chip for every cookbook with shared meals this week, by name.
+  const sharedCookbooks = useMemo(() => {
+    const byId = new Map<string, string>();
+    for (const entry of entries) if (entry.shared) byId.set(entry.cookbookId, entry.cookbookName);
+    return [...byId].sort((a, b) => a[1].localeCompare(b[1], intlLocale));
+  }, [entries, intlLocale]);
+  // A cookbook whose shared meals are all gone (or another week) goes back to
+  // all, for good: it doesn't come back on its own on a later week.
+  const stale = chosen.kind === 'cookbook' && !sharedCookbooks.some(([id]) => id === chosen.id);
+  if (stale) setFilter({ kind: 'all' });
+  const filter: PlanFilter = stale ? { kind: 'all' } : chosen;
+  const shown = entries.filter((entry) => matches(entry, filter));
 
   async function run(entryId: string, action: () => Promise<PlanResult>, done: string) {
     if (busy.has(entryId)) return;
@@ -93,8 +122,8 @@ export function MealPlanWeek({
     }
   }
 
-  // What's left to cook: a recipe already cooked needs no more shopping.
-  const toCook = entries.filter((entry) => !entry.cooked);
+  // What's shown and left to cook: a recipe already cooked needs no more shopping.
+  const toCook = shown.filter((entry) => !entry.cooked);
 
   const addWeekToList = () => {
     let count = 0;
@@ -120,8 +149,45 @@ export function MealPlanWeek({
     );
   };
 
+  const filters: { key: string; label: string; value: PlanFilter }[] = [
+    { key: 'all', label: t('plan.filter.all'), value: { kind: 'all' } },
+    { key: 'mine', label: t('plan.filter.mine'), value: { kind: 'mine' } },
+    ...sharedCookbooks.map(([id, name]) => ({
+      key: `cookbook-${id}`,
+      label: name,
+      value: { kind: 'cookbook', id } as PlanFilter,
+    })),
+  ];
+  const isOn = (value: PlanFilter) =>
+    value.kind === filter.kind &&
+    (value.kind !== 'cookbook' || (filter.kind === 'cookbook' && value.id === filter.id));
+
   return (
     <div>
+      {sharedCookbooks.length > 0 && (
+        <div role="group" aria-label={t('plan.filter')} className="mb-6 flex flex-wrap gap-2">
+          {filters.map(({ key, label, value }) => {
+            const on = isOn(value);
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setFilter(value)}
+                className={cn(
+                  chip,
+                  'max-w-full [overflow-wrap:anywhere]',
+                  on
+                    ? 'border-accent bg-accent text-accent-ink'
+                    : 'border-line-strong bg-surface text-ink hover:bg-surface-2'
+                )}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
       {toCook.length > 0 && (
         <Button
           variant="secondary"
@@ -136,7 +202,7 @@ export function MealPlanWeek({
       )}
       <ol className="divide-y divide-line rounded-xl border border-line bg-surface">
         {days.map((day) => {
-          const planned = entries.filter((entry) => entry.day === day);
+          const planned = shown.filter((entry) => entry.day === day);
           const weekday = formatWeekday(day, intlLocale);
           const isToday = day === today;
           const headingId = `day-${day}`;
@@ -178,7 +244,16 @@ export function MealPlanWeek({
                             {entry.title}
                           </Link>
                           <p className="text-sm text-muted">
-                            {t('plan.from', { name: entry.cookbookName })}
+                            {!entry.shared
+                              ? t('plan.from', { name: entry.cookbookName })
+                              : entry.mine
+                                ? t('plan.sharedByYou', { name: entry.cookbookName })
+                                : entry.plannedBy
+                                  ? t('plan.sharedBy', {
+                                      name: entry.cookbookName,
+                                      person: entry.plannedBy,
+                                    })
+                                  : t('plan.sharedIn', { name: entry.cookbookName })}
                           </p>
                         </div>
                         {entry.cooked && (
@@ -208,19 +283,21 @@ export function MealPlanWeek({
                             {pending ? t('plan.markingCooked') : t('plan.markCooked')}
                           </Button>
                         )}
-                        <IconButton
-                          icon={X}
-                          size="sm"
-                          label={t('plan.remove', { title: entry.title, day: weekday })}
-                          disabled={pending}
-                          onClick={() =>
-                            void run(
-                              entry.id,
-                              () => removeFromPlanAction(entry.id),
-                              t('plan.removedToast')
-                            )
-                          }
-                        />
+                        {entry.canRemove && (
+                          <IconButton
+                            icon={X}
+                            size="sm"
+                            label={t('plan.remove', { title: entry.title, day: weekday })}
+                            disabled={pending}
+                            onClick={() =>
+                              void run(
+                                entry.id,
+                                () => removeFromPlanAction(entry.id),
+                                t('plan.removedToast')
+                              )
+                            }
+                          />
+                        )}
                       </li>
                     );
                   })}

@@ -1,0 +1,3 @@
+ALTER TABLE "meal_plan_entries" ADD COLUMN "cookbook_id" text;--> statement-breakpoint
+ALTER TABLE "meal_plan_entries" ADD CONSTRAINT "meal_plan_entries_cookbook_id_cookbooks_id_fk" FOREIGN KEY ("cookbook_id") REFERENCES "public"."cookbooks"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "meal_plan_entries_cookbook_day_idx" ON "meal_plan_entries" USING btree ("cookbook_id","day");

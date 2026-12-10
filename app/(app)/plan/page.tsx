@@ -35,9 +35,9 @@ function WeekLink({ to, label, icon }: { to: CalendarDate; label: string; icon: 
 }
 
 /**
- * The caller's own meal plan, one week (Monday to Sunday) at a time:
- * `?week=` is any day of it, the current week by default. Only their own
- * entries on recipes they can open now (lib/mealPlan/data.ts).
+ * The meal plan, one week (Monday to Sunday) at a time: `?week=` is any day
+ * of it, the current week by default. The caller's own entries and the shared
+ * entries of every cookbook they can open now (lib/mealPlan/data.ts).
  */
 export default async function PlanPage({
   searchParams,

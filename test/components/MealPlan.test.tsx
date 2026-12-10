@@ -30,8 +30,13 @@ function entry(over: Partial<PlanEntry>): PlanEntry {
     cooked: false,
     recipeId: 'r1',
     title: 'Borscht',
+    cookbookId: 'c1',
     cookbookName: 'Family',
     ingredients: [{ id: 'i', kind: 'item', name: 'beets', quantity: '2', unit: null, note: null }],
+    shared: false,
+    mine: true,
+    plannedBy: null,
+    canRemove: true,
     ...over,
   };
 }
@@ -154,6 +159,111 @@ describe('MealPlanWeek', () => {
     expect(await screen.findByText('Gone.')).toBeInTheDocument();
   });
 
+  it('names who planned a shared meal and where, by display name', () => {
+    renderWeek([
+      entry({ id: 'own', title: 'Soup' }),
+      entry({ id: 'mine', title: 'Pie', shared: true }),
+      entry({ id: 'theirs', title: 'Stew', shared: true, mine: false, plannedBy: 'Olga' }),
+      entry({ id: 'nameless', title: 'Kasha', shared: true, mine: false, plannedBy: null }),
+    ]);
+    expect(screen.getByText('From Family')).toBeInTheDocument();
+    expect(screen.getByText('Shared in Family · planned by you')).toBeInTheDocument();
+    expect(screen.getByText('Shared in Family · planned by Olga')).toBeInTheDocument();
+    expect(screen.getByText('Shared in Family')).toBeInTheDocument();
+  });
+
+  it('offers removing only what the caller may remove', () => {
+    renderWeek([
+      entry({ id: 'mine', title: 'Pie', shared: true }),
+      entry({ id: 'theirs', title: 'Stew', shared: true, mine: false, canRemove: false }),
+      entry({ id: 'owned', title: 'Kasha', shared: true, mine: false, canRemove: true }),
+    ]);
+    expect(screen.getByRole('button', { name: /^Remove Pie from/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Remove Stew from/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Remove Kasha from/ })).toBeInTheDocument();
+    // Anyone who sees it may log it.
+    expect(screen.getByRole('button', { name: /^Cooked it: Stew/ })).toBeInTheDocument();
+  });
+
+  it('shows no filter chips without shared meals', () => {
+    renderWeek([entry({})]);
+    expect(screen.queryByRole('group', { name: 'Show' })).not.toBeInTheDocument();
+  });
+
+  it('filters to mine or one cookbook, and shops for what is shown', async () => {
+    const flour = [
+      { id: 'j', kind: 'item' as const, name: 'flour', quantity: '1', unit: null, note: null },
+    ];
+    const salt = [
+      { id: 'k', kind: 'item' as const, name: 'salt', quantity: '1', unit: null, note: null },
+    ];
+    const user = renderWeek([
+      entry({ id: 'own', title: 'Soup' }),
+      entry({
+        id: 'family',
+        title: 'Pie',
+        shared: true,
+        mine: false,
+        plannedBy: 'Olga',
+        ingredients: flour,
+      }),
+      entry({
+        id: 'friends',
+        title: 'Stew',
+        cookbookId: 'c2',
+        cookbookName: 'Friends',
+        shared: true,
+        mine: false,
+        plannedBy: 'Sam',
+        ingredients: salt,
+      }),
+    ]);
+    const chips = within(screen.getByRole('group', { name: 'Show' }));
+    expect(chips.getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'All',
+      'Mine',
+      'Family',
+      'Friends',
+    ]);
+    expect(chips.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(chips.getByRole('button', { name: 'Mine' }));
+    expect(screen.getByRole('link', { name: 'Soup' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Pie' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Stew' })).not.toBeInTheDocument();
+
+    await user.click(chips.getByRole('button', { name: 'Family' }));
+    expect(chips.getByRole('button', { name: 'Family' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('link', { name: 'Soup' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pie' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Stew' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Add this week’s ingredients/ }));
+    const list = JSON.parse(localStorage.getItem(KEY)!);
+    expect(list.map((i: { name: string }) => i.name)).toEqual(['flour']);
+  });
+
+  // regression: a cookbook chip picked on one week came back on its own on a
+  // later week after a week without that cookbook's meals.
+  it('drops a cookbook filter once its shared meals are gone', async () => {
+    const shared = entry({ id: 'family', title: 'Pie', shared: true, mine: false });
+    const own = entry({ id: 'own', title: 'Soup' });
+    const ui = (entries: PlanEntry[]) => (
+      <ToastProvider>
+        <MealPlanWeek userId="u1" days={days} entries={entries} />
+      </ToastProvider>
+    );
+    const { rerender } = render(ui([own, shared]));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Family' }));
+    expect(screen.queryByRole('link', { name: 'Soup' })).not.toBeInTheDocument();
+    rerender(ui([own]));
+    expect(screen.getByRole('link', { name: 'Soup' })).toBeInTheDocument();
+    rerender(ui([own, shared]));
+    expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('link', { name: 'Soup' })).toBeInTheDocument();
+  });
+
   it("puts the week's ingredients on this browser's shopping list", async () => {
     const user = renderWeek([entry({}), entry({ id: 'e2', day: days[0] })]);
     await user.click(screen.getByRole('button', { name: /Add this week’s ingredients/ }));
@@ -168,7 +278,7 @@ describe('AddToPlan', () => {
   function renderAdd() {
     render(
       <ToastProvider>
-        <AddToPlan recipeId="r1" title="Borscht" />
+        <AddToPlan recipeId="r1" title="Borscht" cookbookName="Family" />
       </ToastProvider>
     );
     return userEvent.setup();
@@ -182,8 +292,39 @@ describe('AddToPlan', () => {
     const day = within(dialog).getByLabelText('Day');
     expect(day).toHaveValue(today);
     await user.click(within(dialog).getByRole('button', { name: 'Add to plan', hidden: true }));
-    expect(actions.addToPlanAction).toHaveBeenCalledWith('r1', today);
+    expect(actions.addToPlanAction).toHaveBeenCalledWith('r1', today, false);
     expect(await screen.findByText('Added to your plan')).toBeInTheDocument();
+  });
+
+  it('shares with the cookbook when chosen, and remembers the choice on this device', async () => {
+    actions.addToPlanAction.mockResolvedValue({ ok: true });
+    const user = renderAdd();
+    await user.click(screen.getByRole('button', { name: 'Add to plan' }));
+    const dialog = screen.getByRole('dialog', { hidden: true });
+    const justMe = within(dialog).getByRole('radio', { name: 'Just me', hidden: true });
+    const everyone = within(dialog).getByRole('radio', {
+      name: 'Everyone in Family',
+      hidden: true,
+    });
+    expect(justMe).toBeChecked();
+    await user.click(everyone);
+    await user.click(within(dialog).getByRole('button', { name: 'Add to plan', hidden: true }));
+    expect(actions.addToPlanAction).toHaveBeenCalledWith('r1', today, true);
+    await screen.findByText('Added to your plan');
+
+    // Opening it again starts from the last choice.
+    await user.click(screen.getAllByRole('button', { name: 'Add to plan' })[0]);
+    expect(
+      within(dialog).getByRole('radio', { name: 'Everyone in Family', hidden: true })
+    ).toBeChecked();
+  });
+
+  it('starts from "Just me" when nothing was chosen before', async () => {
+    localStorage.setItem('cook:plan-share', 'garbage');
+    const user = renderAdd();
+    await user.click(screen.getByRole('button', { name: 'Add to plan' }));
+    const dialog = screen.getByRole('dialog', { hidden: true });
+    expect(within(dialog).getByRole('radio', { name: 'Just me', hidden: true })).toBeChecked();
   });
 
   it('keeps the dialog open with the error when the server refuses', async () => {

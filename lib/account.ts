@@ -6,6 +6,7 @@ import {
   cookbookMembers,
   cookbooks,
   cookLogs,
+  mealPlanEntries,
   photos,
   recipeMarks,
   recipes,
@@ -22,8 +23,9 @@ import { deleteUnattachedPhotosOf, lockPhotoUrlsOfCookbook } from '@/lib/photos/
  *
  * Export: the person's own data, for them alone: their profile (their own
  * email included), the cookbooks they own with every recipe and cook log
- * entry, and what they added to cookbooks they're a member of. Other people
- * appear by display name only, never by email.
+ * entry, what they added to cookbooks they're a member of, and their own
+ * marks and meal plan. Other people appear by display name only, never by
+ * email.
  *
  * Deletion: the cookbooks they own go (for everyone they're shared with, as
  * deleting a cookbook does), with their files; memberships and sessions go
@@ -99,6 +101,20 @@ export interface AccountExport {
   })[];
   /** Your own favorites and "want to cook" marks, on recipes in cookbooks you can still open. */
   marks: { recipeId: string; recipe: string; cookbook: string; kind: RecipeMarkKind }[];
+  /**
+   * Meals you planned, private or shared with a cookbook, on recipes in
+   * cookbooks you can still open. Meals other people shared aren't yours.
+   */
+  mealPlan: {
+    day: string;
+    recipeId: string;
+    recipe: string;
+    cookbook: string;
+    /** Shared with everyone in the cookbook, rather than just you. */
+    shared: boolean;
+    /** Logged from the plan ("Cooked it"); for a shared meal, by anyone in the cookbook. */
+    cooked: boolean;
+  }[];
 }
 
 const iso = (date: Date) => date.toISOString();
@@ -227,12 +243,28 @@ export async function exportAccountData(
     .where(eq(recipeMarks.userId, userId))
     .orderBy(asc(recipes.title), asc(recipeMarks.kind));
 
+  // Only the meals they planned themselves, private or shared.
+  const ownPlan = await db
+    .select({
+      day: mealPlanEntries.day,
+      recipeId: recipes.id,
+      recipe: recipes.title,
+      cookbookId: recipes.cookbookId,
+      sharedWith: mealPlanEntries.cookbookId,
+      cookLogId: mealPlanEntries.cookLogId,
+    })
+    .from(mealPlanEntries)
+    .innerJoin(recipes, eq(recipes.id, mealPlanEntries.recipeId))
+    .where(eq(mealPlanEntries.userId, userId))
+    .orderBy(asc(mealPlanEntries.day), asc(mealPlanEntries.createdAt), asc(recipes.title));
+
   // A cookbook they've left is named only while they can still open it.
   const openable = new Map<string, string>();
   const elsewhereCookbookIds = new Set([
     ...elsewhereRecipes.map(({ recipe }) => recipe.cookbookId),
     ...elsewhereLogs.map((log) => log.cookbookId),
     ...ownMarks.map((mark) => mark.cookbookId),
+    ...ownPlan.map((entry) => entry.cookbookId),
   ]);
   await Promise.all(
     [...elsewhereCookbookIds].map(async (cookbookId) => {
@@ -303,6 +335,16 @@ export async function exportAccountData(
         recipe: mark.recipe,
         cookbook: openable.get(mark.cookbookId)!,
         kind: mark.kind,
+      })),
+    mealPlan: ownPlan
+      .filter((entry) => openable.has(entry.cookbookId))
+      .map((entry) => ({
+        day: entry.day,
+        recipeId: entry.recipeId,
+        recipe: entry.recipe,
+        cookbook: openable.get(entry.cookbookId)!,
+        shared: entry.sharedWith !== null,
+        cooked: entry.cookLogId !== null,
       })),
   };
 }

@@ -99,3 +99,12 @@ export function canReadCookbookSql(db: Db, userId: string): SQL {
     )
   ) as SQL;
 }
+
+/**
+ * The `manage` decision (the owner, by construction one per cookbook) as a
+ * condition on the `cookbooks` table, for a write that only the owner may
+ * make on someone else's row, decided in that write itself.
+ */
+export function isCookbookOwnerSql(userId: string): SQL {
+  return eq(cookbooks.ownerId, userId);
+}

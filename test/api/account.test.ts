@@ -5,6 +5,7 @@ import {
   cookbooks,
   cookLogs,
   inviteLinks,
+  mealPlanEntries,
   photos,
   recipeMarks,
   recipes,
@@ -487,6 +488,51 @@ describe('GET /account/export', () => {
     ]);
     expect(JSON.stringify(body)).not.toContain('Secret');
     expect(JSON.stringify(body)).not.toContain('Renamed later');
+  });
+
+  it('hands over the meals they planned, private and shared, and none in a cookbook they’ve left', async () => {
+    const { owner, editor, viewer, cookbookId } = await seedFamily();
+    const plov = await seedRecipe(cookbookId, owner, 'Plov');
+    const soup = await seedRecipe(cookbookId, owner, 'Soup');
+    const other = await seedCookbook(await seedUser('Olga Two'), 'Secret');
+    await addMember(other, editor, 'viewer');
+    const hidden = await seedRecipe(other, owner, 'Hidden');
+    const logged = await addCookLog(testDb(), { recipeId: soup, userId: editor, ...log });
+    await testDb()
+      .insert(mealPlanEntries)
+      .values([
+        { userId: editor, recipeId: soup, day: '2026-12-08', cookbookId, cookLogId: logged.id },
+        { userId: editor, recipeId: plov, day: '2026-12-07' },
+        { userId: editor, recipeId: hidden, day: '2026-12-07', cookbookId: other },
+        // Someone else's meals, shared or not, aren't the editor's data.
+        { userId: viewer, recipeId: plov, day: '2026-12-09', cookbookId },
+        { userId: owner, recipeId: soup, day: '2026-12-09' },
+      ]);
+    await testDb().delete(cookbookMembers).where(eq(cookbookMembers.cookbookId, other));
+    signedInAs(editor);
+
+    const { body } = await download();
+
+    expect(body.mealPlan).toEqual([
+      {
+        day: '2026-12-07',
+        recipeId: plov,
+        recipe: 'Plov',
+        cookbook: 'Family',
+        shared: false,
+        cooked: false,
+      },
+      {
+        day: '2026-12-08',
+        recipeId: soup,
+        recipe: 'Soup',
+        cookbook: 'Family',
+        shared: true,
+        cooked: true,
+      },
+    ]);
+    expect(JSON.stringify(body)).not.toContain('Hidden');
+    expect(JSON.stringify(body)).not.toContain('2026-12-09');
   });
 
   it('is rate limited per person', async () => {
