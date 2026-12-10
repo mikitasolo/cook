@@ -52,6 +52,7 @@ describe('translate', () => {
       expect(ru[key], key).toBeDefined();
       if (typeof en[key] === 'string')
         expect(placeholders(ru[key]), key).toEqual(placeholders(en[key]));
+      else for (const form of Object.values(ru[key])) expect(form, key).toContain('{count}');
     }
   });
 });

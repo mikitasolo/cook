@@ -21,8 +21,11 @@ export function translate(locale: Locale, key: MessageKey, params: Params = {}):
   if (typeof message === 'string') {
     text = message;
   } else {
-    const count = Number(params.count ?? 0);
-    const category = new Intl.PluralRules(locale).select(count);
+    // No count to choose by: the general form.
+    const category =
+      params.count === undefined
+        ? 'other'
+        : new Intl.PluralRules(locale).select(Number(params.count));
     text = message[category] ?? message.other;
   }
   return text.replace(/\{(\w+)\}/g, (whole, name: string) =>

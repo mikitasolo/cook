@@ -2,6 +2,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { CookbookCard } from '@/components/cookbooks/CookbookCard';
+import { LocaleProvider } from '@/lib/i18n/client';
 
 describe('CookbookCard', () => {
   it('links to the cookbook and counts its recipes', () => {
@@ -22,5 +23,22 @@ describe('CookbookCard', () => {
       />
     );
     expect(screen.getByText('12 recipes · From Olga · Can view')).toBeInTheDocument();
+  });
+
+  it('reads in Russian under a Russian locale, with the right plural form', () => {
+    render(
+      <LocaleProvider locale="ru">
+        <CookbookCard
+          cookbook={{
+            id: 'c1',
+            name: 'Выпечка',
+            recipeCount: 3,
+            role: 'viewer',
+            ownerName: 'Олег',
+          }}
+        />
+      </LocaleProvider>
+    );
+    expect(screen.getByText('3 рецепта · От Олег · Может смотреть')).toBeInTheDocument();
   });
 });
