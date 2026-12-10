@@ -20,6 +20,7 @@ A private cookbook for your family: save recipes with their ingredients, steps a
 - Cook log: "I cooked this" with the date, a 1–5 rating, notes and up to 3 photos of how it came out; every recipe keeps its history (who, when, how it went), times cooked and average rating, also shown on its card
 - Your account (`/account`, from the account menu): download your own data as a JSON file (your profile, the cookbooks you own with every recipe and cook log, what you added to cookbooks shared with you, and your favorites and “want to cook” marks; photos as links), or delete your account by typing “delete my account”. Deleting removes the cookbooks you own, for everyone in them, with their photos; recipes and cooks you added to other people's cookbooks stay, shown as by “Someone”; you're signed out everywhere
 - Favorites and "want to cook": your own marks on any recipe you can open, never shown to anyone else; filter a cookbook or search by them, and see what you want to cook next on the home page
+- Meal plan: put recipes on the days of a week (your own plan, private to you), mark a planned day cooked in one tap, and send the week's ingredients to the shopping list
 - Light, dark or system theme
 - English or Russian interface (switch in the account menu; defaults to the browser's language)
 - Installable: add Cook to a phone's home screen or install it on desktop; it opens in its own window with the Cook icon. There is no service worker, so cookbooks are never stored offline and private data stays on the server

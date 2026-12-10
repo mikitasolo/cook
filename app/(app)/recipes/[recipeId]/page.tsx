@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CookLogButton } from '@/components/cookLog/CookLogButton';
 import { CookLogSection } from '@/components/cookLog/CookLogSection';
+import { AddToPlan } from '@/components/mealPlan/AddToPlan';
 import { CopyRecipe } from '@/components/recipes/CopyRecipe';
 import { PhotoGallery } from '@/components/recipes/PhotoGallery';
 import { PrintButton } from '@/components/recipes/PrintButton';
@@ -99,6 +100,7 @@ export default async function RecipePage({ params }: Props) {
           )}
           <PrintButton />
           {can(access.role, 'log') && <CookLogButton recipeId={recipe.id} />}
+          <AddToPlan recipeId={recipe.id} title={recipe.title} />
           {can(access.role, 'editRecipes') && (
             <RecipeActions recipeId={recipe.id} title={recipe.title} />
           )}
