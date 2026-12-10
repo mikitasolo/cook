@@ -1,11 +1,13 @@
 import 'server-only';
 import type { Db } from '@/db/client';
+import { isForeignKeyViolation } from '@/db/errors';
 import { addUploadedPhoto, USER_PHOTO_QUOTA_BYTES, usedPhotoBytes, type PhotoView } from './data';
 import { PhotoRejected, processPhoto } from './process';
 import { getPhotoStorage, photoKey } from './storage';
 
 export type StorePhotoResult =
-  { ok: true; photo: PhotoView } | { ok: false; reason: 'not-a-photo' | 'too-large' | 'quota' };
+  | { ok: true; photo: PhotoView }
+  | { ok: false; reason: 'not-a-photo' | 'too-large' | 'quota' | 'signed-out' };
 
 /**
  * Turns raw bytes (a file someone picked, or a recipe page's photo fetched by
@@ -50,8 +52,10 @@ export async function storeUploadedPhoto(
     });
     return { ok: true, photo };
   } catch (error) {
-    // No row points at the file: free it rather than leave it for nobody.
+    // No row points at the file: free it rather than leave it for nobody. A
+    // foreign-key failure means the account was deleted meanwhile (COOK-22).
     await storage.remove([url]).catch(() => {});
+    if (isForeignKeyViolation(error)) return { ok: false, reason: 'signed-out' };
     throw error;
   }
 }

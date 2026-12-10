@@ -314,9 +314,13 @@ describe('importRecipeAction: the page’s photo', () => {
     expect(await testDb().select().from(photos)).toEqual([]);
   });
 
-  it('frees the stored file when recording the photo fails', async () => {
-    // An owner with no user row: the insert fails its foreign key after the file is stored.
-    await expect(storeUploadedPhoto(testDb(), crypto.randomUUID(), jpeg)).rejects.toThrow();
+  it('frees the stored file when the account is gone by the time the photo is recorded', async () => {
+    // An owner with no user row (deleted mid-upload, COOK-22): the insert fails
+    // its foreign key after the file is stored.
+    await expect(storeUploadedPhoto(testDb(), crypto.randomUUID(), jpeg)).resolves.toEqual({
+      ok: false,
+      reason: 'signed-out',
+    });
     expect(storage.put).toHaveBeenCalledTimes(1);
     expect(storage.remove).toHaveBeenCalledWith([
       expect.stringMatching(/^https:\/\/store\.test\/uploads\//),

@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; callbackUrl?: string; error?: string }>;
+  searchParams: Promise<{ next?: string; callbackUrl?: string; error?: string; deleted?: string }>;
 }) {
   const params = await searchParams;
   // Auth.js passes `callbackUrl`; our own redirects pass `next`.
@@ -25,6 +25,7 @@ export default async function SignInPage({
     <SignInForm
       next={next}
       linkExpired={params.error === 'Verification'}
+      accountDeleted={params.deleted === '1'}
       turnstileSiteKey={turnstileKeys()?.siteKey ?? null}
     />
   );

@@ -15,6 +15,12 @@
 - A page that needs a person calls `requireUser(path)` first; a page that only reads whether someone is signed in calls `getCurrentUser()`.
 - A server action is a public endpoint: it calls `getCurrentUser()` and checks access itself, never trusting that the page it came from did.
 
+## Your account: export and deletion (COOK-22)
+
+- **`/account`** (account menu → Your account): download your data, delete your account. Everything in `lib/account.ts`; both act only on the caller, with no id to name anyone else.
+- **Export** (`GET /account/export`, `dataExport` limit, fail-open): a JSON download of your profile (your own email: it's yours), the cookbooks you own with every recipe and cook log entry (other cooks by display name, never email), the recipes you added to cookbooks you can still open, and your log entries in other people's cookbooks (named only while you can still open the cookbook: leaving one stops it being yours to read). Photos as URLs. `Cache-Control: private, no-store`.
+- **Deletion** (`deleteAccountAction`, typing “delete my account”, `confirmsAccountDeletion`): one transaction (`lib/account.ts`, run again if it loses a deadlock) that locks and collects the files of every cookbook they own (as deleting one cookbook does), then locks the user row (any later insert naming them waits and fails its foreign key; an upload whose row fails that way frees its stored file), collects any cookbook made in between, deletes those cookbooks for everyone in them, deletes their unattached uploads, their pending sign-in links, then the user row. Sessions, OAuth links and memberships cascade; recipes, log entries and attached photos in other people's cookbooks stay with the author nulled (`ON DELETE SET NULL`), shown as “Someone”, as when a member leaves. Files are freed after commit (a store failure is logged with a count, never URLs, and doesn't stop the rest); then this browser is signed out to `/sign-in?deleted=1`. Ownership is never transferred.
+
 ## Email
 
 - **One way out**: `sendEmail(to, rendered)` (`lib/email/send.ts`). `EMAIL_TRANSPORT` is `console` locally by default (prints recipient, subject, link; sends nothing; a deployment refuses it, since a printed magic link is a working credential) and `smtp` when deployed.

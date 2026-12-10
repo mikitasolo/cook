@@ -6,8 +6,9 @@ import { Redis } from '@upstash/redis';
 /**
  * Rate limits on the surfaces worth abusing: the sign-in email (cost, and an
  * inbox to flood), photo uploads (storage and CPU), invite links (joins),
- * browser error reports forwarded to Sentry (its quota), and recipe imports
- * (the server fetches a page from the web).
+ * browser error reports forwarded to Sentry (its quota), recipe imports
+ * (the server fetches a page from the web), and data exports (each reads
+ * everything a person owns).
  *
  * Store: Upstash Redis through `@upstash/ratelimit` (HTTP, so no connection pool
  * to keep warm on serverless; sliding-window counters shared by every function
@@ -51,6 +52,8 @@ export const LIMITS = {
   errorReport: { tokens: 60, window: '10 m', policy: 'fail-open', keyKind: 'ip' },
   // Importing a recipe from a web page: each one makes the server fetch a page.
   recipeImport: { tokens: 20, window: '10 m', policy: 'fail-open', keyKind: 'user' },
+  // Downloading your own data (COOK-22): reads everything you own; a few a day is plenty.
+  dataExport: { tokens: 5, window: '1 h', policy: 'fail-open', keyKind: 'user' },
 } satisfies Record<string, LimiterSpec>;
 
 export type LimiterName = keyof typeof LIMITS;

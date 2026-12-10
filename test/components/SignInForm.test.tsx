@@ -41,6 +41,17 @@ async function submit(email = 'ann@example.com') {
 }
 
 describe('SignInForm', () => {
+  it('confirms a just-deleted account, only when told to', () => {
+    const { rerender } = render(
+      <SignInForm next="/" linkExpired={false} accountDeleted turnstileSiteKey={null} />
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Your account and the cookbooks you owned have been deleted.'
+    );
+    rerender(<SignInForm next="/" linkExpired={false} turnstileSiteKey={null} />);
+    expect(screen.queryByText(/have been deleted/)).toBeNull();
+  });
+
   it('sends no token and draws no widget while Turnstile is off', async () => {
     requestSignInLink.mockResolvedValue({ status: 'sent', email: 'ann@example.com' });
     render(<SignInForm next="/" linkExpired={false} turnstileSiteKey={null} />);
