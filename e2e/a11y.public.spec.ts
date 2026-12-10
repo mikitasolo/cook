@@ -11,6 +11,11 @@ const SCREENS = [
   ['sign-in, account deleted', '/sign-in?deleted=1'],
   ['UI kit', '/dev/ui'],
   ['offline page', '/offline'],
+  ['unsubscribe, dead link', '/unsubscribe'],
+  [
+    'unsubscribe, confirm',
+    '/unsubscribe#aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+  ],
 ] as const;
 
 for (const theme of ['light', 'dark'] as const) {

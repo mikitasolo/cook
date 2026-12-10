@@ -176,5 +176,43 @@ export const ru: Record<MessageKey, Message> = {
     'Не получилось добавить в список покупок. Проверьте соединение и попробуйте ещё раз.',
   'shopping.viewList': 'Открыть список',
 
+  'digest.heading': 'Письмо раз в неделю',
+  'digest.description':
+    'Каждое воскресенье утром: какие рецепты другие добавили и приготовили в ваших общих книгах. Если за неделю ничего не произошло, письма не будет.',
+  'digest.on': 'Включено. Письмо приходит на адрес, с которым вы входите.',
+  'digest.off': 'Выключено.',
+  'digest.turnOn': 'Включить письмо',
+  'digest.turnOff': 'Выключить письмо',
+  'digest.saving': 'Сохраняем…',
+  'digest.error': 'Не получилось сохранить. Проверьте соединение и попробуйте ещё раз.',
+  'unsubscribe.title': 'Выключить еженедельное письмо?',
+  'unsubscribe.body':
+    'Письма о ваших кулинарных книгах больше не будут приходить. Включить их снова можно в аккаунте.',
+  'unsubscribe.confirm': 'Выключить',
+  'unsubscribe.pending': 'Выключаем…',
+  'unsubscribe.doneTitle': 'Еженедельное письмо выключено',
+  'unsubscribe.doneBody':
+    'Больше оно не придёт. Чтобы включить его снова, откройте аккаунт в Cook.',
+  'unsubscribe.invalidTitle': 'Эта ссылка не работает',
+  'unsubscribe.invalidBody': 'Чтобы выключить еженедельное письмо, откройте аккаунт в Cook.',
+  'unsubscribe.openCook': 'Открыть Cook',
+  'unsubscribe.error': 'Не получилось выключить. Проверьте соединение и попробуйте ещё раз.',
+  'digest.email.subject': 'Неделя в ваших кулинарных книгах',
+  'digest.email.heading': 'Неделя в ваших кулинарных книгах',
+  'digest.email.intro': 'Что добавили и приготовили в ваших общих книгах за последнюю неделю.',
+  'digest.email.recipeAdded': 'Новый рецепт {recipe} от {name}',
+  'digest.email.cooked': 'Приготовлено: {recipe} ({name})',
+  'digest.email.joined': 'Новый участник: {name}',
+  'digest.email.more': {
+    one: 'и ещё {count} событие',
+    few: 'и ещё {count} события',
+    many: 'и ещё {count} событий',
+    other: 'и ещё {count} события',
+  },
+  'digest.email.someone': 'Кто-то',
+  'digest.email.open': 'Открыть Cook',
+  'digest.email.why': 'Это письмо приходит, потому что вы включили его в аккаунте Cook.',
+  'digest.email.unsubscribe': 'Выключить',
+
   'meta.description': 'Закрытая кулинарная книга для вашей семьи.',
 };

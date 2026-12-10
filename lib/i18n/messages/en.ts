@@ -171,6 +171,41 @@ export const en = {
   'shopping.notSaved': 'Couldn’t save to your shopping list. Check your connection and try again.',
   'shopping.viewList': 'View list',
 
+  // Weekly email (COOK-31): the account page switch, the unsubscribe page, the email
+  'digest.heading': 'Weekly email',
+  'digest.description':
+    'Every Sunday morning: the recipes other people added and cooked in the cookbooks you share. Nothing is sent in a quiet week.',
+  'digest.on': 'On. It goes to the address you sign in with.',
+  'digest.off': 'Off.',
+  'digest.turnOn': 'Turn on weekly email',
+  'digest.turnOff': 'Turn off weekly email',
+  'digest.saving': 'Saving…',
+  'digest.error': 'Couldn’t save that. Check your connection and try again.',
+  'unsubscribe.title': 'Turn off the weekly email?',
+  'unsubscribe.body':
+    'You’ll stop getting the weekly email about your cookbooks. You can turn it back on from your account.',
+  'unsubscribe.confirm': 'Turn it off',
+  'unsubscribe.pending': 'Turning off…',
+  'unsubscribe.doneTitle': 'The weekly email is off',
+  'unsubscribe.doneBody':
+    'You won’t get it any more. To turn it back on, open your account in Cook.',
+  'unsubscribe.invalidTitle': 'This link doesn’t work',
+  'unsubscribe.invalidBody': 'To turn the weekly email off, open your account in Cook.',
+  'unsubscribe.openCook': 'Go to Cook',
+  'unsubscribe.error': 'Couldn’t turn it off. Check your connection and try again.',
+  'digest.email.subject': 'This week in your cookbooks',
+  'digest.email.heading': 'This week in your cookbooks',
+  'digest.email.intro':
+    'What people added and cooked in the cookbooks you share, over the last week.',
+  'digest.email.recipeAdded': '{name} added {recipe}',
+  'digest.email.cooked': '{name} cooked {recipe}',
+  'digest.email.joined': '{name} joined',
+  'digest.email.more': { one: 'and {count} more', other: 'and {count} more' },
+  'digest.email.someone': 'Someone',
+  'digest.email.open': 'Open Cook',
+  'digest.email.why': 'You get this email because you turned it on in your Cook account.',
+  'digest.email.unsubscribe': 'Turn it off',
+
   // Page descriptions
   'meta.description': 'A private cookbook for your family.',
 } satisfies Record<string, Message>;
