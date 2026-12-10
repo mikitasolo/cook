@@ -24,8 +24,10 @@ import type { SavedShoppingList } from './shoppingListData';
  *   (a BroadcastChannel), so two windows side by side agree.
  * - On the first load, a list this browser kept before syncing (localStorage)
  *   is merged in once and then removed from the browser.
- * - The list is loaded again when a page using it opens and when the tab comes
- *   back into view, unless edits are waiting to be saved.
+ * - The list is loaded again when a page using it opens, when the tab comes
+ *   back into view and when the browser is back online, unless edits are
+ *   waiting to be saved. While the browser is offline it isn't asked for (it
+ *   would only fail), so adding then says it couldn't be saved.
  *
  * The data comes from server actions (POST), which the offline service worker
  * never caches.
@@ -96,6 +98,7 @@ class ShoppingListStore {
     this.listeners.add(listener);
     if (first) {
       document.addEventListener('visibilitychange', this.onVisible);
+      window.addEventListener('online', this.onOnline);
       if (typeof BroadcastChannel !== 'undefined') {
         this.channel = new BroadcastChannel(CHANNEL);
         this.channel.onmessage = (event: MessageEvent) => {
@@ -108,6 +111,7 @@ class ShoppingListStore {
       this.listeners.delete(listener);
       if (this.listeners.size === 0) {
         document.removeEventListener('visibilitychange', this.onVisible);
+        window.removeEventListener('online', this.onOnline);
         this.channel?.close();
         this.channel = null;
       }
@@ -144,6 +148,12 @@ class ShoppingListStore {
   refresh = (): Promise<void> => {
     if (this.loading) return this.loading;
     if (this.saving || this.pending.length > 0) return Promise.resolve();
+    // Offline (a recipe read from the offline cache), asking would only fail:
+    // a first load counts as failed, and the list loads once back online.
+    if (navigator.onLine === false) {
+      if (!this.base) this.set({ status: 'failed' });
+      return Promise.resolve();
+    }
     this.loading = this.load().finally(() => {
       this.loading = null;
       void this.flush();
@@ -154,6 +164,8 @@ class ShoppingListStore {
   private onVisible = () => {
     if (document.visibilityState === 'visible') void this.refresh();
   };
+
+  private onOnline = () => void this.refresh();
 
   private set(patch: Partial<ShoppingListSnapshot>) {
     this.snapshot = { ...this.snapshot, ...patch };

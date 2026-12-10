@@ -180,6 +180,23 @@ describe('shopping list', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load your shopping list.');
   });
 
+  // regression: on a recipe read offline, the list's load was posted anyway and
+  // failed with a console error on every page.
+  it('asks nothing while offline, and loads once back online', async () => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    Object.assign(server, { items: [line('x', 'rice')], version: 1 });
+    render(<ShoppingList userId="u1" />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load your shopping list.');
+    expect(actions.getShoppingListAction).not.toHaveBeenCalled();
+
+    onLine.mockReturnValue(true);
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(await screen.findByRole('checkbox', { name: /rice/ })).toBeInTheDocument();
+    onLine.mockRestore();
+  });
+
   it('says when adding couldn’t be saved', async () => {
     server.fail = true;
     render(
