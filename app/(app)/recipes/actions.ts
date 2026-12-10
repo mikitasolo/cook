@@ -18,6 +18,7 @@ import {
   type FieldErrors,
   type RecipeInput,
 } from '@/lib/recipes/types';
+import { isForeignKeyViolation } from '@/lib/dbErrors';
 import { lockPhotoUrlsOfRecipes, PhotoNotAttachable, setRecipePhotos } from '@/lib/photos/data';
 import { getPhotoStorage } from '@/lib/photos/storage';
 import { getCurrentUser } from '@/lib/session';
@@ -94,6 +95,8 @@ export async function updateRecipeAction(
     });
   } catch (error) {
     if (error instanceof PhotoNotAttachable) return { error: PHOTO_GONE };
+    // The recipe was deleted after the check above: attaching its photos broke the foreign key.
+    if (isForeignKeyViolation(error)) return { error: GONE };
     throw error;
   }
   // Free removed photos' files only once the save has committed.
@@ -115,15 +118,6 @@ class CopyRefused extends Error {
 
 function targetRefusal(reason: 'not-found' | 'forbidden'): string {
   return reason === 'forbidden' ? NOT_TARGET_EDITOR : TARGET_GONE;
-}
-
-/** Postgres 23503, as thrown by the driver or wrapped by Drizzle. */
-function isForeignKeyViolation(error: unknown): boolean {
-  for (let e = error, depth = 0; e && typeof e === 'object' && depth < 3; depth++) {
-    if ((e as { code?: unknown }).code === '23503') return true;
-    e = (e as { cause?: unknown }).cause;
-  }
-  return false;
 }
 
 /**
