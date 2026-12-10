@@ -2,8 +2,10 @@
 
 import { LogOut } from 'lucide-react';
 import { useTransition } from 'react';
-import { signOutAction } from '@/app/actions';
+import { setLocaleAction, signOutAction } from '@/app/actions';
 import { Menu } from '@/components/ui/Menu';
+import { useLocale, useT } from '@/lib/i18n/client';
+import { LOCALES, LOCALE_NAMES } from '@/lib/i18n/config';
 import { initials } from '@/lib/initials';
 import { useTheme } from './useTheme';
 
@@ -24,44 +26,54 @@ function Avatar({ initials: letters }: { initials: string }) {
 
 export function AccountMenu({ name }: { name: string }) {
   const { choice, setChoice } = useTheme();
+  const t = useT();
+  const locale = useLocale();
   const [, startTransition] = useTransition();
 
   return (
     <Menu
-      label="Account"
+      label={t('shell.account')}
       triggerClassName="inline-flex size-10 items-center justify-center rounded-full bg-accent-soft text-sm font-semibold text-accent hover:ring-2 hover:ring-accent/25"
       trigger={<Avatar initials={initials(name)} />}
       header={
         <>
-          <p className="text-xs text-muted">Signed in as</p>
+          <p className="text-xs text-muted">{t('shell.signedInAs')}</p>
           <p className="truncate font-medium">{name}</p>
         </>
       }
       entries={[
         { kind: 'separator' },
-        { kind: 'label', label: 'Theme' },
+        { kind: 'label', label: t('shell.theme') },
         {
           kind: 'radio',
-          label: 'System',
+          label: t('shell.theme.system'),
           checked: choice === 'system',
           onSelect: () => setChoice('system'),
         },
         {
           kind: 'radio',
-          label: 'Light',
+          label: t('shell.theme.light'),
           checked: choice === 'light',
           onSelect: () => setChoice('light'),
         },
         {
           kind: 'radio',
-          label: 'Dark',
+          label: t('shell.theme.dark'),
           checked: choice === 'dark',
           onSelect: () => setChoice('dark'),
         },
         { kind: 'separator' },
+        { kind: 'label', label: t('shell.language') },
+        ...LOCALES.map((code) => ({
+          kind: 'radio' as const,
+          label: LOCALE_NAMES[code],
+          checked: locale === code,
+          onSelect: () => startTransition(() => setLocaleAction(code)),
+        })),
+        { kind: 'separator' },
         {
           kind: 'item',
-          label: 'Sign out',
+          label: t('shell.signOut'),
           icon: LogOut,
           onSelect: () => startTransition(() => signOutAction()),
         },

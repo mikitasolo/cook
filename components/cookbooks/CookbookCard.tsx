@@ -1,10 +1,11 @@
+'use client';
+
 import Link from 'next/link';
 import type { Route } from 'next';
 import { cn } from '@/lib/cn';
 import type { CookbookSummary } from '@/lib/cookbooks';
 import { coverClass } from '@/lib/coverHue';
-import { plural } from '@/lib/plural';
-import { roleLabel } from '@/lib/roleLabel';
+import { useT } from '@/lib/i18n/client';
 
 /**
  * A cookbook as a small cloth-bound book on a shelf: portrait cover in one of
@@ -15,10 +16,13 @@ import { roleLabel } from '@/lib/roleLabel';
  * line is read after it, not inside it.
  */
 export function CookbookCard({ cookbook }: { cookbook: CookbookSummary }) {
+  const t = useT();
   const meta = [
-    plural(cookbook.recipeCount, 'recipe'),
-    cookbook.role !== 'owner' && cookbook.ownerName && `From ${cookbook.ownerName}`,
-    cookbook.role !== 'owner' && roleLabel(cookbook.role),
+    t('cookbook.recipes', { count: cookbook.recipeCount }),
+    cookbook.role !== 'owner' &&
+      cookbook.ownerName &&
+      t('cookbook.from', { name: cookbook.ownerName }),
+    cookbook.role !== 'owner' && t(`role.${cookbook.role}`),
   ]
     .filter(Boolean)
     .join(' · ');

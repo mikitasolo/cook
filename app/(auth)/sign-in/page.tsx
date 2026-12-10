@@ -3,10 +3,13 @@ import { redirect } from 'next/navigation';
 import { turnstileKeys } from '@/lib/env';
 import { requestOrigin } from '@/lib/requestOrigin';
 import { safeNextPath } from '@/lib/safeRedirect';
+import { getT } from '@/lib/i18n/server';
 import { getCurrentUser } from '@/lib/session';
 import { SignInForm } from './SignInForm';
 
-export const metadata: Metadata = { title: 'Sign in' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getT())('signIn.title') };
+}
 
 export default async function SignInPage({
   searchParams,

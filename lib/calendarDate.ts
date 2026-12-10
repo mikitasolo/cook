@@ -34,9 +34,13 @@ export function addDays(date: CalendarDate, days: number): CalendarDate {
 }
 
 /** "9 Dec 2026"; the year is left out when it's `currentYear`. */
-export function formatCalendarDate(date: CalendarDate, currentYear?: number): string {
+export function formatCalendarDate(
+  date: CalendarDate,
+  currentYear?: number,
+  locale = 'en-GB'
+): string {
   const [y, m, d] = date.split('-').map(Number);
-  return new Intl.DateTimeFormat('en-GB', {
+  return new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'short',
     year: y === currentYear ? undefined : 'numeric',

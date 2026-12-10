@@ -3,6 +3,7 @@
 import { X } from 'lucide-react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { useT } from '@/lib/i18n/client';
 import { IconButton } from './IconButton';
 
 interface DialogProps {
@@ -35,6 +36,7 @@ export function Dialog({
   busy = false,
   size = 'md',
 }: DialogProps) {
+  const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -77,7 +79,7 @@ export function Dialog({
         </div>
         <IconButton
           icon={X}
-          label="Close"
+          label={t('ui.close')}
           size="sm"
           onClick={onClose}
           disabled={busy}

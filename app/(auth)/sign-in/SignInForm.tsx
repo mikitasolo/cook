@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
 import { Icon } from '@/components/ui/Icon';
 import { Input } from '@/components/ui/Input';
+import { useT } from '@/lib/i18n/client';
 import { requestSignInLink, type SignInState } from './actions';
 
 /** How long a submit waits for a Turnstile token still on its way. */
@@ -22,6 +23,7 @@ export function SignInForm({
   /** Turnstile's site key, or null while the bot check is off. */
   turnstileSiteKey: string | null;
 }) {
+  const t = useT();
   const turnstile = useRef<TurnstileHandle>(null);
   /** The widget reported it can't run (its script didn't load). */
   const checkBlocked = useRef(false);
@@ -47,11 +49,10 @@ export function SignInForm({
           setWidgetKey((key) => key + 1);
           return {
             ...result,
-            message:
-              'The “not a bot” check couldn’t load. Allow challenges.cloudflare.com in your content blocker, or try another browser.',
+            message: t('signIn.botBlocked'),
           };
         }
-        return { ...result, message: 'Finish the “not a bot” check above, then try again.' };
+        return { ...result, message: t('signIn.botPending') };
       }
       return result;
     },
@@ -64,18 +65,19 @@ export function SignInForm({
         <span className="mb-4 inline-flex size-12 items-center justify-center rounded-full bg-success-soft text-success">
           <Icon icon={MailCheck} size="lg" />
         </span>
-        <h1 className="text-2xl">Check your email</h1>
+        <h1 className="text-2xl">{t('signIn.checkTitle')}</h1>
         <p className="mt-2 text-muted">
-          We sent a sign-in link to <span className="font-medium text-ink">{state.email}</span>. It
-          works once, for the next 24 hours.
+          {t('signIn.sentBefore')}
+          <span className="font-medium text-ink">{state.email}</span>
+          {t('signIn.sentAfter')}
         </p>
         <p className="mt-6 text-sm text-muted">
-          Nothing there? Check spam, or{' '}
+          {t('signIn.nothingThere')}
           <a
             href={`/sign-in?next=${encodeURIComponent(next)}`}
             className="font-medium text-accent underline-offset-4 hover:underline"
           >
-            use another address
+            {t('signIn.anotherAddress')}
           </a>
           .
         </p>
@@ -87,16 +89,16 @@ export function SignInForm({
 
   return (
     <>
-      <h1 className="text-2xl">Sign in</h1>
-      <p className="mt-1.5 mb-6 text-muted">No password needed: we’ll email you a link.</p>
+      <h1 className="text-2xl">{t('signIn.title')}</h1>
+      <p className="mt-1.5 mb-6 text-muted">{t('signIn.lead')}</p>
       {linkExpired && !error && (
         <p className="mb-5 rounded-md bg-accent-soft px-3.5 py-2.5 text-sm text-accent">
-          That link has expired or was already used. Enter your email for a new one.
+          {t('signIn.expired')}
         </p>
       )}
       <form action={formAction} noValidate className="space-y-4">
         <input type="hidden" name="next" value={next} />
-        <Field label="Email" error={error}>
+        <Field label={t('signIn.email')} error={error}>
           <Input
             name="email"
             type="email"
@@ -120,7 +122,7 @@ export function SignInForm({
           />
         )}
         <Button type="submit" pending={pending} className="w-full">
-          {pending ? 'Sending link…' : 'Email me a sign-in link'}
+          {pending ? t('signIn.sending') : t('signIn.submit')}
         </Button>
       </form>
     </>

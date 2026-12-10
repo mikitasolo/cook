@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { Literata, Onest } from 'next/font/google';
 import { ToastProvider } from '@/components/ui/Toast';
+import { LocaleProvider } from '@/lib/i18n/client';
+import { getLocale, getT } from '@/lib/i18n/server';
 import { THEME_SCRIPT } from '@/lib/theme';
 import './globals.css';
 
@@ -14,10 +16,13 @@ const literata = Literata({
 });
 const onest = Onest({ subsets: ['latin', 'cyrillic'], variable: '--font-onest', display: 'swap' });
 
-export const metadata: Metadata = {
-  title: { default: 'Cook', template: '%s · Cook' },
-  description: 'A private cookbook for your family.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: { default: 'Cook', template: '%s · Cook' },
+    description: t('meta.description'),
+  };
+}
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -28,15 +33,22 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = await getLocale();
   return (
     // The theme script sets data-theme before paint, so the server's markup differs on purpose.
-    <html lang="en" suppressHydrationWarning className={`${literata.variable} ${onest.variable}`}>
+    <html
+      lang={locale}
+      suppressHydrationWarning
+      className={`${literata.variable} ${onest.variable}`}
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="min-h-dvh antialiased">
-        <ToastProvider>{children}</ToastProvider>
+        <LocaleProvider locale={locale}>
+          <ToastProvider>{children}</ToastProvider>
+        </LocaleProvider>
       </body>
     </html>
   );
