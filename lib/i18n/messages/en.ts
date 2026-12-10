@@ -31,6 +31,8 @@ export const en = {
 
   // Home and cookbook list
   'home.greeting': 'Hi, {name}',
+  'home.wantToCook': 'Want to cook',
+  'home.seeAll': 'See all',
   'home.prompt': 'What are we cooking?',
   'home.yourCookbooks': 'Your cookbooks',
   'home.sharedWithYou': 'Shared with you',

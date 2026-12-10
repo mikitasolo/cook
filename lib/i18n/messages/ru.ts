@@ -24,6 +24,8 @@ export const ru: Record<MessageKey, Message> = {
   'role.viewer': 'Может смотреть',
 
   'home.greeting': 'Привет, {name}',
+  'home.wantToCook': 'Хочу приготовить',
+  'home.seeAll': 'Все',
   'home.prompt': 'Что будем готовить?',
   'home.yourCookbooks': 'Ваши книги',
   'home.sharedWithYou': 'Поделились с вами',

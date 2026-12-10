@@ -8,6 +8,7 @@ import { CopyRecipe } from '@/components/recipes/CopyRecipe';
 import { PhotoGallery } from '@/components/recipes/PhotoGallery';
 import { PrintButton } from '@/components/recipes/PrintButton';
 import { RecipeActions } from '@/components/recipes/RecipeActions';
+import { RecipeMarks } from '@/components/recipes/RecipeMarks';
 import { ScaledIngredients } from '@/components/recipes/ScaledIngredients';
 import { TagChips } from '@/components/recipes/TagChips';
 import { buttonClassName } from '@/components/ui/Button';
@@ -20,6 +21,7 @@ import { cookStats, listCookLog, NO_STATS } from '@/lib/cookLog/data';
 import { recipePhotos } from '@/lib/photos/data';
 import { plural } from '@/lib/plural';
 import { getRecipeForUser } from '@/lib/recipes/data';
+import { marksOn } from '@/lib/recipes/marks';
 import { formatMinutes, sourceHost, totalMinutes } from '@/lib/recipes/format';
 import { getCurrentUser, requireUser } from '@/lib/session';
 
@@ -39,11 +41,12 @@ export default async function RecipePage({ params }: Props) {
   const found = await getRecipeForUser(db, user.id, recipeId);
   if (!found) notFound();
   const { recipe, access } = found;
-  const [log, stats, photos, copyTo] = await Promise.all([
+  const [log, stats, photos, copyTo, marks] = await Promise.all([
     listCookLog(db, recipe.id, user.id),
     cookStats(db, [recipe.id]).then((all) => all.get(recipe.id) ?? NO_STATS),
     recipePhotos(db, recipe.id),
     copyTargets(db, user.id, recipe.cookbookId),
+    marksOn(db, user.id, recipe.id),
   ]);
   const currentYear = Number(todayIn('UTC').slice(0, 4));
 
@@ -84,6 +87,7 @@ export default async function RecipePage({ params }: Props) {
           {recipe.description && <p className="mt-3 text-lg text-muted">{recipe.description}</p>}
         </div>
         <div className="flex shrink-0 flex-wrap gap-2 print:hidden">
+          <RecipeMarks key={recipe.id} recipeId={recipe.id} initial={marks} />
           {steps.some((line) => line.kind === 'step') && (
             <Link
               href={`/recipes/${recipe.id}/cook` as Route}

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ActivityFeed } from '@/components/cookbooks/ActivityFeed';
 import { CookbookActions } from '@/components/cookbooks/CookbookActions';
+import { MARK_FILTERS, MarkChips } from '@/components/recipes/MarkChips';
 import { RecipeCard } from '@/components/recipes/RecipeCard';
 import { SortSelect } from '@/components/recipes/SortSelect';
 import { TagChips } from '@/components/recipes/TagChips';
@@ -15,13 +16,14 @@ import { can, getCookbookAccess } from '@/lib/access';
 import { getCookbookActivity } from '@/lib/activity/data';
 import { todayIn } from '@/lib/calendarDate';
 import { cookbookTags, listRecipes, parseSort } from '@/lib/recipes/data';
+import { parseMarkKind } from '@/lib/recipes/marks';
 import { normalizeTag } from '@/lib/recipes/search';
 import { roleLabel } from '@/lib/roleLabel';
 import { getCurrentUser, requireUser } from '@/lib/session';
 
 type Props = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tag?: string; sort?: string }>;
+  searchParams: Promise<{ tag?: string; sort?: string; mark?: string }>;
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -41,12 +43,14 @@ export default async function CookbookPage({ params, searchParams }: Props) {
   const { cookbook, role } = access;
   const sort = parseSort(query.sort);
   const tag = query.tag ? normalizeTag(query.tag) : null;
+  const mark = parseMarkKind(query.mark);
   const [recipes, tags, activity] = await Promise.all([
-    listRecipes(db, cookbook.id, { tag, sort }),
+    listRecipes(db, cookbook.id, { tag, sort, mark: mark && { userId: user.id, kind: mark } }),
     cookbookTags(db, cookbook.id),
     getCookbookActivity(db, user.id, cookbook.id),
   ]);
-  const filtered = Boolean(tag);
+  const filtered = Boolean(tag || mark);
+  const markLabel = MARK_FILTERS.find((filter) => filter.kind === mark)?.label;
   const currentYear = Number(todayIn('UTC').slice(0, 4));
   const canAdd = can(role, 'editRecipes');
   const addLink = (
@@ -79,15 +83,23 @@ export default async function CookbookPage({ params, searchParams }: Props) {
         </div>
       </div>
 
-      {(tags.length > 0 || recipes.length > 1) && (
+      {(recipes.length > 0 || filtered) && (
         <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <TagChips
-            cookbookId={cookbook.id}
-            tags={tags}
-            active={tag}
-            sort={sort}
-            label="Filter by tag"
-          />
+          <div className="flex flex-col gap-3">
+            <MarkChips
+              path={`/cookbooks/${cookbook.id}`}
+              keep={{ tag, sort: sort === 'recent' ? null : sort }}
+              active={mark}
+            />
+            <TagChips
+              cookbookId={cookbook.id}
+              tags={tags}
+              active={tag}
+              sort={sort}
+              mark={mark}
+              label="Filter by tag"
+            />
+          </div>
           {recipes.length > 1 && <SortSelect value={sort} />}
         </div>
       )}
@@ -101,8 +113,18 @@ export default async function CookbookPage({ params, searchParams }: Props) {
           ))}
         </ul>
       ) : filtered ? (
-        <EmptyState icon={CookingPot} title={`Nothing tagged “${tag}”`} className="mt-10">
-          Pick another tag, or tap this one again to see every recipe.
+        <EmptyState
+          icon={CookingPot}
+          title={
+            tag
+              ? `Nothing tagged “${tag}”${markLabel ? ` in ${markLabel.toLowerCase()}` : ''}`
+              : `Nothing in ${markLabel?.toLowerCase()} here yet`
+          }
+          className="mt-10"
+        >
+          {mark && !tag
+            ? 'Open a recipe and tap the heart or the bookmark to keep it here. Only you see your marks.'
+            : 'Pick another filter, or tap the active one again to see every recipe.'}
         </EmptyState>
       ) : (
         <EmptyState
