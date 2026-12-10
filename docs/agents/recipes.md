@@ -9,7 +9,7 @@
 
 ## Pasting
 
-- `parseIngredientBlock` / `parseIngredientLine` (`lib/recipes/parseIngredients.ts`) split pasted text into lines and guess quantity, unit (English and Russian units, whole words only), name and note (after a comma or in brackets). A line ending in ":" is a section. A guess must never lose text: if nothing is left for the name, the whole line becomes the name. New unit spellings go in `UNITS` with a test.
+- `parseIngredientBlock` / `parseIngredientLine` (`lib/recipes/parseIngredients.ts`) split pasted text into lines and guess quantity, unit (English and Russian units with their grammatical forms, whole words only), name and note (after a comma, a spaced dash or in brackets; "по вкусу" / "to taste" go to the note). The amount is read before the name ("200 г муки") or, when there's none there, after it ("Творог, 250 г", "Sugar — 2 tbsp", "Куриное яйцо 2 штуки"; a unit alone, as in "Соль, щепотка", only after a dash, comma or colon). A line ending in ":" is a section. A guess must never lose text: if nothing is left for the name, the whole line becomes the name. New unit spellings go in `UNITS` with a test, and a convertible one also in `ALIASES` (`lib/recipes/scale.ts`).
 - `parseStepBlock` splits numbered lines or blank-line paragraphs.
 - Pasting several lines into one ingredient field spreads them over new lines; "Paste a list" / "Paste steps" do the same from a dialog.
 
