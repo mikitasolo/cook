@@ -32,12 +32,16 @@ export async function POST(request: Request): Promise<Response> {
 
   // A fresh request with the envelope alone: the SDK's forwarder would pass on
   // the visitor's IP (`x-forwarded-for` → `X-Sentry-Forwarded-For`), user agent,
-  // origin and referer, and none of them belong in Sentry.
+  // origin and referer, and none of them belong in Sentry. It does need the
+  // length, though: without `content-length` it answers 411 and forwards nothing.
   return forwardToSentry(
     new Request(request.url, {
       method: 'POST',
       body,
-      headers: { 'content-type': 'application/x-sentry-envelope' },
+      headers: {
+        'content-type': 'application/x-sentry-envelope',
+        'content-length': String(body.byteLength),
+      },
     })
   );
 }

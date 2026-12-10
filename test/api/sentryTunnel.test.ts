@@ -54,6 +54,11 @@ describe('POST /sentry-tunnel', () => {
     expect(forward).toHaveBeenCalledTimes(1);
     const forwarded = forward.mock.calls[0]?.[0] as Request;
     expect(await forwarded.text()).toBe(ENVELOPE);
+    // regression: the fresh request carried no content-length, and the SDK's
+    // forwarder answers 411 without one, so no browser report reached Sentry.
+    expect(forwarded.headers.get('content-length')).toBe(
+      String(new TextEncoder().encode(ENVELOPE).byteLength)
+    );
     expect(errorReport.limit).toHaveBeenCalledTimes(1);
     // Keyed on a hash of the IP, never the IP itself.
     expect(errorReport.limit.mock.calls[0]?.[0]).not.toContain('203.0.113.7');
@@ -76,7 +81,7 @@ describe('POST /sentry-tunnel', () => {
       })
     );
     const forwarded = forward.mock.calls[0]?.[0] as Request;
-    expect([...forwarded.headers.keys()]).toEqual(['content-type']);
+    expect([...forwarded.headers.keys()]).toEqual(['content-length', 'content-type']);
   });
 
   it('refuses with 429 and forwards nothing over the limit', async () => {
