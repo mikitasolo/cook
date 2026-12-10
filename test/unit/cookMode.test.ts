@@ -53,6 +53,11 @@ describe('detectTimers', () => {
     expect(detectTimers('Chill 1½ hours')[0].seconds).toBe(5400);
     expect(detectTimers('Boil 1,5 min')[0].seconds).toBe(90);
   });
+  it('skips written fractions instead of misreading them', () => {
+    // regression: "1/2 hour" matched as "2 hour" and offered a 2-hour timer
+    expect(detectTimers('Rest 1/2 hour')).toEqual([]);
+    expect(detectTimers('Rest 1 1/2 hours')).toEqual([]);
+  });
   it('ignores numbers that are not durations', () => {
     expect(detectTimers('Add 200 g flour and 2 eggs at 180 degrees')).toEqual([]);
   });

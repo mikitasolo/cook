@@ -13,6 +13,9 @@ import type { IngredientLine } from '@/lib/recipes/types';
 import { StepTimers } from './StepTimers';
 import { useWakeLock } from './useWakeLock';
 
+/** Places whose arrows and drags belong to them, not to step navigation. */
+const INTERACTIVE = 'dialog, input, textarea, select, [role="radiogroup"]';
+
 interface CookModeProps {
   recipeId: string;
   title: string;
@@ -41,13 +44,13 @@ export function CookMode({ recipeId, title, steps, ingredients, canLog, exitHref
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
       // Leave arrows alone while a dialog or a form control has them.
       const target = event.target instanceof Element ? event.target : null;
-      if (target?.closest('dialog, input, textarea, select, [role="radiogroup"]')) return;
+      if (target?.closest(INTERACTIVE) || showIngredients) return;
       if (event.key === 'ArrowRight') go(1);
       else if (event.key === 'ArrowLeft') go(-1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [go]);
+  }, [go, showIngredients]);
 
   const onTouchStart = (event: TouchEvent) => {
     const t = event.touches[0];
@@ -57,6 +60,7 @@ export function CookMode({ recipeId, title, steps, ingredients, canLog, exitHref
     const start = touch.current;
     touch.current = null;
     if (!start || showIngredients) return;
+    if (event.target instanceof Element && event.target.closest(INTERACTIVE)) return;
     const t = event.changedTouches[0];
     const delta = swipeDelta(t.clientX - start.x, t.clientY - start.y);
     if (delta) go(delta);
@@ -152,9 +156,14 @@ export function CookMode({ recipeId, title, steps, ingredients, canLog, exitHref
               <p className="mt-4 text-3xl leading-snug whitespace-pre-line sm:text-4xl sm:leading-snug">
                 {step.text}
               </p>
-              <StepTimers text={step.text} />
             </article>
           )}
+          {/* Every step's timers stay mounted (hidden when not current), so a running timer survives Next / Back. */}
+          {steps.map((s, i) => (
+            <div key={s.id} hidden={done || i !== index}>
+              <StepTimers text={s.text} />
+            </div>
+          ))}
         </main>
       </div>
 

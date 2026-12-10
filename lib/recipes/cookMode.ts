@@ -67,7 +67,8 @@ const UNIT_SECONDS: Record<string, number> = {
 };
 
 // "20 minutes", "1½ hours", "10-15 min", "10–15 минут" (a range takes the longer end).
-const TIMER = /(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*(\d+(?:[.,]\d+)?))?\s*(½)?\s*(\p{L}+)/gu;
+// A written fraction ("1/2 hour") isn't understood, so it is skipped rather than misread as "2 hour".
+const TIMER = /(?<![\d/])(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*(\d+(?:[.,]\d+)?))?\s*(½)?\s*(\p{L}+)/gu;
 const MAX_SECONDS = 24 * 3600;
 
 /** Durations written in a step ("simmer 20 minutes"), in order, to offer as timers. */

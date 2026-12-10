@@ -105,6 +105,31 @@ describe('CookMode', () => {
     expect(screen.getByRole('timer').textContent).toBe('18:55');
   });
 
+  it('keeps a running timer when moving to another step and back', () => {
+    // regression: the step was remounted on every move, dropping the countdown
+    vi.useFakeTimers();
+    setup();
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    fireEvent.click(screen.getByRole('button', { name: 'Start 20 minutes timer' }));
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(screen.getByRole('timer')).toBeTruthy();
+  });
+
+  it('ignores swipes that start inside a dialog', () => {
+    // regression: a drag on the rating inside the log dialog changed the step
+    setup();
+    const dialog = document.createElement('dialog');
+    const inner = document.createElement('div');
+    dialog.append(inner);
+    document.body.append(dialog);
+    const root = screen.getByRole('navigation', { name: 'Steps' }).parentElement!;
+    root.append(dialog);
+    fireEvent.touchStart(inner, { touches: [{ clientX: 300, clientY: 100 }] });
+    fireEvent.touchEnd(inner, { changedTouches: [{ clientX: 100, clientY: 100 }] });
+    expect(screen.getByText('Chop the onions')).toBeTruthy();
+  });
+
   it('asks for a wake lock when supported and carries on without one', () => {
     const release = vi.fn().mockResolvedValue(undefined);
     const request = vi.fn().mockResolvedValue({ release });
