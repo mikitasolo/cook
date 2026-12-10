@@ -7,13 +7,14 @@ A private cookbook for your family: save recipes with their ingredients, steps a
 - Sign in with a magic link (no passwords); pick the name your family sees on first sign-in
 - Cookbooks: start with one, make more, rename, delete (typing the name to confirm); see the ones shared with you
 - Recipes: ingredients with sections, steps, times, servings, notes and a source; paste a whole ingredient list or method and it's split into lines; reorder by drag, keyboard or menu; tick off ingredients while cooking
+- Import a recipe from a web page: paste a link and the form fills in from the page's recipe data, for you to check before saving
 - Photos: a cover and up to 10 more per recipe, re-encoded on upload with location and camera data removed
 - Tags on recipes (suggested from the cookbook's own); filter a cookbook by tag and sort by name, newest, last cooked or rating; search every cookbook you can open by name, ingredient or tag (Russian and English, ё = е)
 - Sharing: the owner makes an invite link (can view, or can also edit), sends it in any chat; people sign up through it and join. The owner changes roles, removes people and turns links off; members can leave
 - Cook mode: a full-screen, one-step-at-a-time view of a recipe (`/recipes/<id>/cook`) with big type, ← / → or swipe to move, ingredient ticks, one-tap timers for durations in a step, the screen kept awake where the browser allows, and "I cooked this" at the end
 - Cook log: "I cooked this" with the date, a 1–5 rating and notes; every recipe keeps its history (who, when, how it went), times cooked and average rating, also shown on its card
 - Light, dark or system theme
-- Abuse protection: rate limits on sign-in links, photo uploads and invite links; a Cloudflare Turnstile bot check on sign-in
+- Abuse protection: rate limits on sign-in links, photo uploads, invite links and recipe imports; a Cloudflare Turnstile bot check on sign-in
 - Error monitoring with Sentry (server and browser), scrubbed of emails, cookies, request data and invite tokens before anything is sent
 
 More is being built. The plan lives in Linear, project **Cook v1** (team Cook).

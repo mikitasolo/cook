@@ -63,6 +63,8 @@ interface RecipeFormProps {
   submitLabel: string;
   /** Tags already used in the cookbook, suggested while typing. */
   tagSuggestions?: string[];
+  /** `initial` isn't saved anywhere yet (an import): leaving asks first from the start. */
+  startDirty?: boolean;
 }
 
 export function RecipeForm({
@@ -71,6 +73,7 @@ export function RecipeForm({
   cancelHref,
   submitLabel,
   tagSuggestions = [],
+  startDirty = false,
 }: RecipeFormProps) {
   const [draft, setDraft] = useState<RecipeDraft>(() => ({
     ...initial,
@@ -88,7 +91,10 @@ export function RecipeForm({
   const [fresh] = useState(() => new Set<string>());
   const saving = useRef(false);
 
-  const dirty = useMemo(() => JSON.stringify(draft) !== startingPoint, [draft, startingPoint]);
+  const dirty = useMemo(
+    () => startDirty || JSON.stringify(draft) !== startingPoint,
+    [draft, startingPoint, startDirty]
+  );
 
   // Leaving the page (reload, close, typed URL) with unsaved changes asks first.
   useEffect(() => {

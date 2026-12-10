@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { createRecipeAction } from '@/app/(app)/recipes/actions';
-import { EMPTY_DRAFT, RecipeForm } from '@/components/recipes/RecipeForm';
+import { importRecipeAction } from '@/app/(app)/recipes/importActions';
+import { NewRecipe } from '@/components/recipes/NewRecipe';
 import { getDb } from '@/db/client';
 import { can, getCookbookAccess } from '@/lib/access';
 import { cookbookTags } from '@/lib/recipes/data';
@@ -20,11 +21,10 @@ export default async function NewRecipePage({ params }: { params: Promise<{ id: 
     <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
       <p className="text-sm text-muted">{access.cookbook.name}</p>
       <h1 className="mt-1 mb-8 text-3xl sm:text-4xl">New recipe</h1>
-      <RecipeForm
-        initial={EMPTY_DRAFT}
+      <NewRecipe
+        importRecipe={importRecipeAction.bind(null, id)}
         onSave={createRecipeAction.bind(null, id)}
         cancelHref={`/cookbooks/${id}`}
-        submitLabel="Save recipe"
         tagSuggestions={await cookbookTags(await getDb(), id)}
       />
     </main>
