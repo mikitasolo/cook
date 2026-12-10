@@ -72,6 +72,13 @@ describe('ScaledIngredients', () => {
     expect(screen.getByText(/300 ml/)).toBeInTheDocument();
   });
 
+  it("drops a saved count when the recipe's own servings have changed", () => {
+    localStorage.setItem('cook:scale:r1', '{"servings":8,"base":4,"system":"original"}');
+    render(<ScaledIngredients recipeId="r1" baseServings={8} lines={lines} />);
+    expect(screen.getByRole('status')).toHaveTextContent('8');
+    expect(screen.getByText(/1 cup/)).toBeInTheDocument();
+  });
+
   it('ignores a damaged saved choice', () => {
     localStorage.setItem('cook:scale:r1', '{"servings":"lots","system":"imperial"}');
     render(<ScaledIngredients recipeId="r1" baseServings={4} lines={lines} />);

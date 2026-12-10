@@ -1,7 +1,8 @@
 'use client';
 
 import { Minus, Plus } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Select } from '@/components/ui/Select';
 import { LIMITS } from '@/lib/recipes/types';
@@ -21,12 +22,13 @@ export function ServingsStepper({
   base: number;
   onChange: (servings: number) => void;
 }) {
+  const labelId = useId();
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span id="servings-label" className="text-sm font-medium">
+      <span id={labelId} className="text-sm font-medium">
         Servings
       </span>
-      <div role="group" aria-labelledby="servings-label" className="flex items-center gap-1">
+      <div role="group" aria-labelledby={labelId} className="flex items-center gap-1">
         <IconButton
           icon={Minus}
           label="Fewer servings"
@@ -49,13 +51,9 @@ export function ServingsStepper({
         />
       </div>
       {value !== base && (
-        <button
-          type="button"
-          onClick={() => onChange(base)}
-          className="rounded-md text-sm font-medium text-accent underline-offset-4 hover:underline"
-        >
+        <Button variant="ghost" size="sm" onClick={() => onChange(base)}>
           Back to {base}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -63,6 +61,8 @@ export function ServingsStepper({
 
 interface Saved {
   servings?: number;
+  /** The recipe's own servings when this was saved: a changed recipe drops the old count. */
+  base?: number | null;
   system?: UnitSystem;
 }
 
@@ -91,7 +91,12 @@ export function ScaledIngredients({
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null') as Saved | null;
       /* eslint-disable react-hooks/set-state-in-effect -- browser-only storage, read after hydration to match the server render */
-      if (saved && Number.isInteger(saved.servings) && baseServings != null) {
+      if (
+        saved &&
+        Number.isInteger(saved.servings) &&
+        baseServings != null &&
+        saved.base === baseServings
+      ) {
         const n = saved.servings as number;
         if (n >= 1 && n <= LIMITS.servings) setServings(n);
       }
@@ -111,11 +116,11 @@ export function ScaledIngredients({
   };
   const changeServings = (n: number) => {
     setServings(n);
-    save({ servings: n, system });
+    save({ servings: n, base: baseServings, system });
   };
   const changeSystem = (next: UnitSystem) => {
     setSystem(next);
-    save({ servings: servings ?? undefined, system: next });
+    save({ servings: servings ?? undefined, base: baseServings, system: next });
   };
 
   const canConvert = lines.some((line) => line.kind === 'item' && isConvertible(line));

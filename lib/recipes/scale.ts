@@ -234,7 +234,11 @@ function roundMetric(v: number): number {
 function formatIn(unit: UnitId, base: number, comma: boolean): string {
   const n = base / BASE[unit];
   if (unit === 'kg' || unit === 'l') return decimal(n, 2, comma);
-  if (unit === 'g' || unit === 'ml') return decimal(roundMetric(n), 1, comma);
+  if (unit === 'g' || unit === 'ml') {
+    const rounded = roundMetric(n);
+    // A tiny amount keeps its decimals rather than rounding to "0".
+    return decimal(rounded > 0 ? rounded : n, rounded > 0 ? 1 : 2, comma);
+  }
   return formatNumber(n, comma);
 }
 
@@ -287,7 +291,9 @@ export function displayAmount(
     formatIn(unit, lowBase, parsed.decimalComma),
     formatIn(unit, highBase, parsed.decimalComma)
   );
-  return { quantity, unit: unit === 'cup' && highBase / BASE.cup > 1 ? 'cups' : label };
+  // Plural follows what is shown: "1 cup" even when the exact amount is 1.04.
+  const plural = unit === 'cup' && highBase / BASE.cup > 1 && quantity.split('–').pop() !== '1';
+  return { quantity, unit: plural ? 'cups' : label };
 }
 
 /** "1½ cups", or whichever part is there; empty when neither is. */

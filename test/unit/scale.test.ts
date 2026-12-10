@@ -266,6 +266,15 @@ describe('displayAmount: converting', () => {
   });
 });
 
+describe('displayAmount: edge cases found in review', () => {
+  it('says "1 cup", not "1 cups", when the amount rounds to 1', () => {
+    expect(amount('250', 'ml', 1, 'us')).toBe('1 cup');
+  });
+  it('never rounds a tiny metric amount to zero', () => {
+    expect(amount('1/8', 'tsp', 0.25, 'metric')).not.toMatch(/^0 /);
+  });
+});
+
 describe('isConvertible', () => {
   it('needs a readable quantity and a known unit', () => {
     expect(isConvertible({ quantity: '1', unit: 'cup' })).toBe(true);
