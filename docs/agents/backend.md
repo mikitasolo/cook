@@ -2,14 +2,22 @@
 
 ## Security headers
 
-`next.config.ts` sets a Content-Security-Policy and the usual hardening headers on every route. A new third-party origin (analytics, error monitoring, an image host) is added there deliberately, only where it's used, with a comment saying why. Today: `https://challenges.cloudflare.com` for scripts and frames (Turnstile).
+`next.config.ts` sets a Content-Security-Policy and the usual hardening headers on every route. A new third-party origin (analytics, error monitoring, an image host) is added there deliberately, only where it's used, with a comment saying why. Today: `https://challenges.cloudflare.com` for scripts and frames (Turnstile). Sentry needs none: the browser reports to our own `/sentry-tunnel`.
 
 ## Rate limits
 
-- **One module**, `lib/rateLimit.ts`: `rateLimit(name, key)` against a sliding window in **Upstash Redis** (`UPSTASH_REDIS_REST_*` or `KV_REST_API_*`). Unset (local dev, tests, E2E) → off, and a deployment logs that once. Limiters (`LIMITS`): `signInEmail` 3 / 15 min and `signInIp` 10 / 15 min (the sign-in action), `upload` 30 / 10 min per person (`POST /api/photos`, before the body is read), `inviteJoin` 20 / 10 min per person (both join actions, before the link is looked up; the page shows "busy" and keeps the token).
+- **One module**, `lib/rateLimit.ts`: `rateLimit(name, key)` against a sliding window in **Upstash Redis** (`UPSTASH_REDIS_REST_*` or `KV_REST_API_*`). Unset (local dev, tests, E2E) → off, and a deployment logs that once. Limiters (`LIMITS`): `signInEmail` 3 / 15 min and `signInIp` 10 / 15 min (the sign-in action), `upload` 30 / 10 min per person (`POST /api/photos`, before the body is read), `inviteJoin` 20 / 10 min per person (both join actions, before the link is looked up; the page shows "busy" and keeps the token), `errorReport` 60 / 10 min per IP (`/sentry-tunnel`).
 - **Failure policy per limiter**: when Redis throws or doesn't answer in 2 s, sign-in fails **closed** (no email flood through a blip) and the rest fail **open** (family isn't locked out).
 - **Keys**: built with `userKey` / `ipKey` / `emailKey` (a wrong kind for the limiter is a type error) and **hashed before they reach Redis**; an address is keyed on its inbox (`+tags` dropped, Gmail's dots too) and an IPv6 address on its /64, so the store holds no address or IP. Log lines (`rate_limited`, `rate_limit_store_error`) name the limiter and key kind, never a key. IP is the first `x-forwarded-for` hop (Vercel sets it).
 - **A new abusable surface** (sends something, stores something, or reaches other people) gets a limiter here, with a test that a refused request does nothing.
+
+## Error monitoring (Sentry)
+
+- **`@sentry/nextjs`, errors only**: server (`instrumentation.ts`, with `onRequestError` for render, route and action errors) and browser (`instrumentation-client.ts`). No tracing (no sample rate, and the build leaves tracing code out), no session replay, no logs. One options builder, `sentryOptions` (`lib/sentry/config.ts`).
+- **Off unless configured and deployed**: on only with a DSN (`SENTRY_DSN` server, `NEXT_PUBLIC_SENTRY_DSN` browser) **and** `VERCEL_ENV` `production` / `preview` (the browser gets it as `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, inlined by `next.config.ts`). Local dev, tests, CI and E2E never report, even with a DSN in `.env.local`.
+- **Privacy**: `dataCollection` turns off every category the SDK would collect (user, cookies, headers, bodies, query strings, local variables; v11 replaced `sendDefaultPii` with it), and every event and breadcrumb passes `lib/sentry/scrub.ts` (`beforeSend`, `beforeSendTransaction`, `beforeBreadcrumb`): the request keeps only its method and path (no cookies, headers, body, query or fragment, so never an invite token), the user only their id, and every other string has emails replaced and URLs cut at `?` / `#`; values under sensitive keys (cookie, token, secret, password, email, session…) are replaced whole. A new kind of data on an event gets a case in `test/unit/sentryScrub.test.ts`. Don't call `Sentry.setUser` with more than an id, and don't attach request bodies or form data to an event.
+- **Tunnel**: the browser posts to `/sentry-tunnel` (`app/sentry-tunnel/route.ts`, the path the SDK expects, so a Vercel build doesn't generate its own), which forwards the envelope only (no cookies, no visitor IP) and only for our server DSN, so both DSN variables hold the same value. 404 while server Sentry is off, 1 MB cap, rate-limited (`errorReport`). The CSP needs no Sentry origin.
+- **Source maps** upload only when `SENTRY_AUTH_TOKEN` (with `SENTRY_ORG`, `SENTRY_PROJECT`) is set at build time, and the browser maps are deleted from the output after upload; without it the build skips source maps and passes.
 
 ## Database
 

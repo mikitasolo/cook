@@ -1,0 +1,17 @@
+import * as Sentry from '@sentry/nextjs';
+import { SENTRY_TUNNEL_PATH, sentryOptions } from '@/lib/sentry/config';
+
+/**
+ * Browser error reporting (Sentry), on only with `NEXT_PUBLIC_SENTRY_DSN` in a
+ * Vercel build: see `lib/sentry/config.ts`. `NEXT_PUBLIC_SENTRY_ENVIRONMENT` is
+ * `VERCEL_ENV` at build time, inlined by `next.config.ts`.
+ *
+ * Events go to our own origin (`tunnel`), which forwards them to Sentry without
+ * the visitor's cookies or IP, so the CSP needs no Sentry origin and ad blockers
+ * don't drop them. No replay or tracing integrations are added.
+ */
+const options = sentryOptions({
+  dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
+  vercelEnv: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
+});
+if (options) Sentry.init({ ...options, tunnel: SENTRY_TUNNEL_PATH });

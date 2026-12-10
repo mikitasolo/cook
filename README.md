@@ -14,6 +14,7 @@ A private cookbook for your family: save recipes with their ingredients, steps a
 - Cook log: "I cooked this" with the date, a 1–5 rating and notes; every recipe keeps its history (who, when, how it went), times cooked and average rating, also shown on its card
 - Light, dark or system theme
 - Abuse protection: rate limits on sign-in links, photo uploads and invite links; a Cloudflare Turnstile bot check on sign-in
+- Error monitoring with Sentry (server and browser), scrubbed of emails, cookies, request data and invite tokens before anything is sent
 
 More is being built. The plan lives in Linear, project **Cook v1** (team Cook).
 
@@ -26,6 +27,7 @@ More is being built. The plan lives in Linear, project **Cook v1** (team Cook).
 - **Auth.js v5** magic-link sign-in with database sessions (Drizzle adapter), email through **Nodemailer**
 - **Vercel Blob** for photos (a local folder in development), re-encoded with **sharp**
 - **Upstash Redis** for rate limits and **Cloudflare Turnstile** on sign-in (both off until configured)
+- **Sentry** (`@sentry/nextjs`) for errors only, through our own `/sentry-tunnel` (off until configured, and always off locally)
 - Hosted on **Vercel**, Frankfurt (see [Deploying](#deploying))
 
 ## Prerequisites
@@ -48,16 +50,18 @@ In an extra git worktree, run `scripts/workspace-setup.sh` from its root instead
 
 `.env.example` lists them; copy it to `.env.local`.
 
-| Variable                                                              | Needed                        | What it is                                                                                 |
-| --------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------ |
-| `DATABASE_URL`                                                        | Deployments; optional locally | Postgres connection string (a Neon branch). Unset → local PGlite                           |
-| `AUTH_SECRET`                                                         | Deployments; optional locally | Auth.js signing secret (`openssl rand -base64 32`)                                         |
-| `EMAIL_TRANSPORT`                                                     | No                            | `console` (local default: print emails, send nothing) or `smtp` (deployed default)         |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE` | With `smtp`                   | The mail server for sign-in emails                                                         |
-| `EMAIL_FROM`                                                          | Deployments                   | Sender, e.g. `Cook <cook@example.com>`                                                     |
-| `BLOB_STORE_ID` or `BLOB_READ_WRITE_TOKEN`                            | Deployments; unset locally    | Vercel Blob store for photos (connecting the store sets the ID). Unset → `.data/uploads`   |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`                  | Deployments; unset locally    | Redis for rate limits (or the `KV_REST_API_*` pair Vercel's integration sets). Unset → off |
-| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`                          | Deployments; unset locally    | Cloudflare Turnstile on sign-in: both or neither. Unset → off                              |
+| Variable                                                              | Needed                        | What it is                                                                                                       |
+| --------------------------------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                        | Deployments; optional locally | Postgres connection string (a Neon branch). Unset → local PGlite                                                 |
+| `AUTH_SECRET`                                                         | Deployments; optional locally | Auth.js signing secret (`openssl rand -base64 32`)                                                               |
+| `EMAIL_TRANSPORT`                                                     | No                            | `console` (local default: print emails, send nothing) or `smtp` (deployed default)                               |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE` | With `smtp`                   | The mail server for sign-in emails                                                                               |
+| `EMAIL_FROM`                                                          | Deployments                   | Sender, e.g. `Cook <cook@example.com>`                                                                           |
+| `BLOB_STORE_ID` or `BLOB_READ_WRITE_TOKEN`                            | Deployments; unset locally    | Vercel Blob store for photos (connecting the store sets the ID). Unset → `.data/uploads`                         |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`                  | Deployments; unset locally    | Redis for rate limits (or the `KV_REST_API_*` pair Vercel's integration sets). Unset → off                       |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`                          | Deployments; unset locally    | Cloudflare Turnstile on sign-in: both or neither. Unset → off                                                    |
+| `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`                                | Deployments; unset locally    | Sentry error reporting, server and browser: the same project DSN in both. Unset → off; always off outside Vercel |
+| `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`                   | Optional, build only          | Upload source maps to Sentry at build time. Unset → the build skips source maps                                  |
 
 **Signing in locally**: run `npm run dev`, enter any email on `/sign-in`, and open the link the dev server prints to its terminal.
 
@@ -97,7 +101,7 @@ Vercel project `cook` (region `fra1`), connected to this repository. `vercel.jso
 | `staging` | Preview            | the Vercel URL for the `staging` branch | Preview branch             |
 | `main`    | Production         | https://cook.mikitasolo.co              | Production branch          |
 
-Environment variables live in Vercel, never in the repo: `DATABASE_URL` (Neon integration), `BLOB_STORE_ID` (Blob store connected to the project), `AUTH_SECRET` (a different value per environment), `SMTP_*` and `EMAIL_FROM` (Wishlist's mail account, sending as `Cook <mikita@mikitasolo.co>`), `UPSTASH_REDIS_REST_*` (an Upstash Redis database) and `TURNSTILE_*` (a Cloudflare Turnstile widget for the app's hostnames).
+Environment variables live in Vercel, never in the repo: `DATABASE_URL` (Neon integration), `BLOB_STORE_ID` (Blob store connected to the project), `AUTH_SECRET` (a different value per environment), `SMTP_*` and `EMAIL_FROM` (Wishlist's mail account, sending as `Cook <mikita@mikitasolo.co>`), `UPSTASH_REDIS_REST_*` (an Upstash Redis database), `TURNSTILE_*` (a Cloudflare Turnstile widget for the app's hostnames) and `SENTRY_*` / `NEXT_PUBLIC_SENTRY_DSN` (a Sentry project; the auth token only for source maps).
 
 **Shipping to staging**: squash-merge a PR into `staging`. If it adds a migration, apply it to the Preview database first (`DATABASE_URL=<preview> npm run db:migrate`). Then `npm run smoke -- <staging URL>`.
 

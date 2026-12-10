@@ -119,6 +119,7 @@ Labels: one **Type** (Feature / Bug / Improvement / Tech debt — maps to the co
 ### [Backend & platform](docs/agents/backend.md)
 
 - **Rate limits** go through `rateLimit` (`lib/rateLimit.ts`, Upstash; off when unset): sign-in fails closed, the rest open; keys hashed, never logged.
+- **Error monitoring**: Sentry, errors only (no tracing or replay), on only with a DSN on a Vercel deployment; every event and breadcrumb passes `lib/sentry/scrub.ts` (no emails, cookies, headers, bodies, queries or URL fragments; user id only); the browser reports through `/sentry-tunnel`.
 - **Security headers** (CSP and friends) live in `next.config.ts`; a new third-party origin is added there deliberately, with a comment.
 - **Photos**: uploads are sniffed by bytes (JPEG/PNG/WebP/AVIF only), decoded with every other libvips loader blocked, re-encoded to WebP without metadata; attached to recipes **by photo id** in the save's transaction (only your own unattached uploads or ones already on the recipe); files freed after commit and on recipe/cookbook delete; Vercel Blob when deployed, `.data/uploads` locally (never the real store). Details: backend.md.
 - **Dependencies**: a PR that changes them runs `npm audit --omit=dev --audit-level=high` by hand; `overrides` are listed with their reason in backend.md.
