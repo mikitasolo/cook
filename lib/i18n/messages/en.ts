@@ -53,6 +53,7 @@ export const en = {
     'A cookbook holds your recipes. Make one for the family, one for baking, one for experiments.',
   'cookbook.recipes': { one: '{count} recipe', other: '{count} recipes' },
   'cookbook.from': 'From {name}',
+  'cookbook.unread': 'Something new since you last looked',
   'cookbook.new': 'New cookbook',
   'cookbook.name': 'Name',
   'cookbook.nameHelp': 'For example “Family favourites” or “Baking”.',

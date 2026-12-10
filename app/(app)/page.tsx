@@ -5,6 +5,7 @@ import { CookbookCard } from '@/components/cookbooks/CookbookCard';
 import { NewCookbookButton } from '@/components/cookbooks/NewCookbookButton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { getDb } from '@/db/client';
+import { unreadCookbookIds } from '@/lib/activity/unread';
 import { listCookbooks, type CookbookSummary } from '@/lib/cookbooks';
 import { getT } from '@/lib/i18n/server';
 import type { SearchHit } from '@/lib/recipes/data';
@@ -15,11 +16,13 @@ function Shelf({
   id,
   title,
   cookbooks,
+  unread,
   action,
 }: {
   id: string;
   title: string;
   cookbooks: CookbookSummary[];
+  unread: Set<string>;
   action?: React.ReactNode;
 }) {
   return (
@@ -33,7 +36,7 @@ function Shelf({
       <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 xl:grid-cols-5">
         {cookbooks.map((cookbook) => (
           <li key={cookbook.id}>
-            <CookbookCard cookbook={cookbook} />
+            <CookbookCard cookbook={cookbook} unread={unread.has(cookbook.id)} />
           </li>
         ))}
       </ul>
@@ -94,8 +97,15 @@ export default async function HomePage() {
   const user = await requireUser('/');
   const t = await getT();
   const db = await getDb();
-  const [{ owned, shared }, want] = await Promise.all([
-    listCookbooks(db, user.id),
+  const [{ owned, shared, unread }, want] = await Promise.all([
+    listCookbooks(db, user.id).then(async (lists) => ({
+      ...lists,
+      unread: await unreadCookbookIds(
+        db,
+        user.id,
+        [...lists.owned, ...lists.shared].map((cookbook) => cookbook.id)
+      ),
+    })),
     markedRecipes(db, user.id, 'want', WANT_SHELF_CAP + 1),
   ]);
   const firstName = user.name.split(' ')[0];
@@ -114,6 +124,7 @@ export default async function HomePage() {
             id="shelf-own"
             title={t('home.yourCookbooks')}
             cookbooks={owned}
+            unread={unread}
             action={<NewCookbookButton />}
           />
         ) : (
@@ -126,7 +137,12 @@ export default async function HomePage() {
           </EmptyState>
         )}
         {shared.length > 0 && (
-          <Shelf id="shelf-shared" title={t('home.sharedWithYou')} cookbooks={shared} />
+          <Shelf
+            id="shelf-shared"
+            title={t('home.sharedWithYou')}
+            cookbooks={shared}
+            unread={unread}
+          />
         )}
       </div>
     </main>
