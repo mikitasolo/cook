@@ -73,6 +73,27 @@
   --cover-6: #3a3126;
 }
 
+/* Print is always dark ink on white, whatever the screen theme. */
+@media print {
+  :root,
+  [data-theme='dark'] {
+    --paper: #fff;
+    --surface: #fff;
+    --surface-2: #fff;
+    --line: #bbb;
+    --line-strong: #888;
+    --ink: #000;
+    --muted: #333;
+    --accent: #000;
+  }
+  html {
+    color-scheme: light;
+  }
+  body {
+    font-size: 11pt;
+  }
+}
+
 @theme inline {
   --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-literata), ui-serif, Georgia, serif;

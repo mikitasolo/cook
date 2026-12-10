@@ -129,7 +129,7 @@ export function ScaledIngredients({
   return (
     <div>
       {(baseServings != null || canConvert) && (
-        <div className="mb-5 flex flex-col gap-3 rounded-xl border border-line bg-surface p-3">
+        <div className="mb-5 flex flex-col gap-3 rounded-xl border border-line bg-surface p-3 print:hidden">
           {baseServings != null && servings != null && (
             <ServingsStepper value={servings} base={baseServings} onChange={changeServings} />
           )}
@@ -148,6 +148,16 @@ export function ScaledIngredients({
             </label>
           )}
         </div>
+      )}
+      {(servings !== baseServings || system !== 'original') && (
+        <p className="mb-3 hidden text-sm text-muted print:block">
+          {[
+            servings != null && servings !== baseServings ? `Scaled for ${servings} servings` : '',
+            system === 'metric' ? 'metric units' : system === 'us' ? 'US units' : '',
+          ]
+            .filter(Boolean)
+            .join(', ')}
+        </p>
       )}
       <IngredientChecklist lines={lines} storageKey={tickKey} factor={factor} system={system} />
     </div>

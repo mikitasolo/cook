@@ -57,17 +57,18 @@ export function IngredientChecklist({
           </li>
         ) : (
           <li key={line.id}>
-            <label className="-mx-2 flex cursor-pointer items-baseline gap-3 rounded-md px-2 py-1.5 hover:bg-surface-2">
+            <label className="-mx-2 flex cursor-pointer items-baseline gap-3 rounded-md px-2 py-1.5 hover:bg-surface-2 print:mx-0 print:p-0 print:py-0.5">
               <input
                 type="checkbox"
                 checked={checked.has(line.id)}
                 onChange={() => toggle(line.id)}
-                className="size-4.5 shrink-0 translate-y-0.5 accent-accent"
+                className="size-4.5 shrink-0 translate-y-0.5 accent-accent print:hidden"
               />
               <span
                 className={cn(
                   'text-lg leading-7',
-                  checked.has(line.id) && 'text-muted line-through'
+                  checked.has(line.id) &&
+                    'text-muted line-through print:text-ink print:no-underline'
                 )}
               >
                 {amount && <span className="font-semibold">{amount} </span>}
