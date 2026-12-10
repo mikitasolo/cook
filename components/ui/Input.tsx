@@ -38,7 +38,7 @@ export function Textarea({ className, rows = 4, ...rest }: ComponentProps<'texta
       })}
       className={fieldClassName(
         Boolean(field?.invalid),
-        `field-sizing-content min-h-24 py-2.5 leading-6 ${className ?? ''}`
+        `field-sizing-content ${className?.includes('min-h-') ? '' : 'min-h-24'} py-2.5 leading-6 ${className ?? ''}`
       )}
     />
   );

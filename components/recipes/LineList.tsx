@@ -3,7 +3,7 @@
 import { ArrowDown, ArrowUp, EllipsisVertical, GripVertical, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Icon } from '@/components/ui/Icon';
-import { Menu } from '@/components/ui/Menu';
+import { Menu, type MenuEntry } from '@/components/ui/Menu';
 import { cn } from '@/lib/cn';
 
 interface LineListProps<T extends { id: string }> {
@@ -12,6 +12,8 @@ interface LineListProps<T extends { id: string }> {
   /** Names a line for screen readers and menus ("Ingredient 3", "Step 2"). */
   describe: (line: T, index: number) => string;
   renderLine: (line: T, index: number) => ReactNode;
+  /** Extra items at the top of a row's menu (e.g. "Edit parts"). */
+  extraEntries?: (line: T, index: number) => MenuEntry[];
 }
 
 export function moveLine<T>(lines: T[], from: number, to: number): T[] {
@@ -32,6 +34,7 @@ export function LineList<T extends { id: string }>({
   onChange,
   describe,
   renderLine,
+  extraEntries,
 }: LineListProps<T>) {
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
@@ -102,6 +105,7 @@ export function LineList<T extends { id: string }>({
               trigger={<Icon icon={EllipsisVertical} size="md" />}
               triggerClassName="mt-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2"
               entries={[
+                ...(extraEntries?.(line, index) ?? []),
                 ...(index > 0
                   ? [
                       {

@@ -7,9 +7,7 @@ test('add a recipe to the shopping list, tick it off and clear it', async ({ pag
   await page.getByRole('link', { name: 'Add recipe' }).click();
   await page.getByRole('textbox', { name: 'Recipe name' }).fill('Pancakes');
   await page.getByRole('textbox', { name: 'Servings' }).fill('4');
-  await page.getByRole('textbox', { name: 'Quantity, ingredient 1' }).fill('1');
-  await page.getByRole('textbox', { name: 'Unit, ingredient 1' }).fill('cup');
-  await page.getByRole('textbox', { name: 'Ingredient 1', exact: true }).fill('flour');
+  await page.getByRole('textbox', { name: 'Ingredient 1', exact: true }).fill('1 cup flour');
   await page.getByRole('button', { name: 'Save recipe' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Pancakes' })).toBeVisible();
 

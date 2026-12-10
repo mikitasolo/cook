@@ -17,7 +17,9 @@ test('add a recipe by pasting, cook from it, edit it, delete it', async ({ page 
     .getByRole('textbox')
     .fill('500 g tvorog\n2 eggs\n3 ст. л. муки, просеянной');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: 'Unit, ingredient 3' })).toHaveValue('ст. л.');
+  await expect(page.getByRole('textbox', { name: 'Ingredient 3', exact: true })).toHaveValue(
+    '3 ст. л. муки, просеянной'
+  );
 
   await page.getByRole('button', { name: 'Paste steps' }).click();
   await page
