@@ -17,6 +17,7 @@ A private cookbook for your family: save recipes with their ingredients, steps a
 - Print a recipe: a clean black-on-white page with just the title, servings, ingredients and method, as scaled on screen
 - Cook log: "I cooked this" with the date, a 1–5 rating and notes; every recipe keeps its history (who, when, how it went), times cooked and average rating, also shown on its card
 - Light, dark or system theme
+- Installable: add Cook to a phone's home screen or install it on desktop; it opens in its own window with the Cook icon. There is no service worker, so cookbooks are never stored offline and private data stays on the server
 - Abuse protection: rate limits on sign-in links, photo uploads, invite links and recipe imports; a Cloudflare Turnstile bot check on sign-in
 - Error monitoring with Sentry (server and browser), scrubbed of emails, cookies, request data and invite tokens before anything is sent
 

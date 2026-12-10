@@ -16,6 +16,11 @@ const isDev = process.env.NODE_ENV !== 'production';
 // Sentry (error reports, lib/sentry/config.ts) needs no origin here: the
 // browser posts its reports to our own /sentry-tunnel (app/sentry-tunnel), which
 // connect-src 'self' already allows, and the server forwards them to Sentry.
+//
+// The web app manifest (app/manifest.ts) is same-origin, so default-src 'self'
+// already covers manifest-src; the app registers no service worker, so
+// worker-src needs no entry either. A future service worker must never cache
+// authenticated pages or API responses (cookbooks are private).
 const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
 const csp = [
   "default-src 'self'",
