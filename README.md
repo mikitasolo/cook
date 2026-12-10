@@ -8,7 +8,7 @@ A private cookbook for your family: save recipes with their ingredients, steps a
 - Cookbooks: start with one, make more, rename, delete (typing the name to confirm); see the ones shared with you
 - Recipes: ingredients with sections, steps, times, servings, notes and a source; paste a whole ingredient list or method and it's split into lines; reorder by drag, keyboard or menu; tick off ingredients while cooking
 - Import a recipe from a web page: paste a link and the form fills in from the page's recipe data, for you to check before saving
-- Photos: a cover and up to 10 more per recipe, re-encoded on upload with location and camera data removed
+- Photos: a cover and up to 10 more per recipe, re-encoded on upload with location and camera data removed; uploads never saved onto a recipe are swept after a week
 - Tags on recipes (suggested from the cookbook's own); filter a cookbook by tag and sort by name, newest, last cooked or rating; search every cookbook you can open by name, ingredient or tag (Russian and English, ё = е)
 - Sharing: the owner makes an invite link (can view, or can also edit), sends it in any chat; people sign up through it and join. The owner changes roles, removes people and turns links off; members can leave
 - Cook mode: a full-screen, one-step-at-a-time view of a recipe (`/recipes/<id>/cook`) with big type, ← / → or swipe to move, ingredient ticks, one-tap timers for durations in a step, the screen kept awake where the browser allows, and "I cooked this" at the end
@@ -63,6 +63,7 @@ In an extra git worktree, run `scripts/workspace-setup.sh` from its root instead
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`                          | Deployments; unset locally    | Cloudflare Turnstile on sign-in: both or neither. Unset → off                                                    |
 | `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`                                | Deployments; unset locally    | Sentry error reporting, server and browser: the same project DSN in both. Unset → off; always off outside Vercel |
 | `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT`                   | Optional, build only          | Upload source maps to Sentry at build time. Unset → the build skips source maps                                  |
+| `CRON_SECRET`                                                         | Production; unset locally     | Bearer token Vercel Cron sends to `/api/cron/*` (daily sweep of unsaved uploads). Unset → off                    |
 
 **Signing in locally**: run `npm run dev`, enter any email on `/sign-in`, and open the link the dev server prints to its terminal.
 
@@ -102,7 +103,7 @@ Vercel project `cook` (region `fra1`), connected to this repository. `vercel.jso
 | `staging` | Preview            | the Vercel URL for the `staging` branch | Preview branch             |
 | `main`    | Production         | https://cook.mikitasolo.co              | Production branch          |
 
-Environment variables live in Vercel, never in the repo: `DATABASE_URL` (Neon integration), `BLOB_STORE_ID` (Blob store connected to the project), `AUTH_SECRET` (a different value per environment), `SMTP_*` and `EMAIL_FROM` (Wishlist's mail account, sending as `Cook <mikita@mikitasolo.co>`), `UPSTASH_REDIS_REST_*` (an Upstash Redis database), `TURNSTILE_*` (a Cloudflare Turnstile widget for the app's hostnames) and `SENTRY_*` / `NEXT_PUBLIC_SENTRY_DSN` (a Sentry project; the auth token only for source maps).
+Environment variables live in Vercel, never in the repo: `DATABASE_URL` (Neon integration), `BLOB_STORE_ID` (Blob store connected to the project), `AUTH_SECRET` (a different value per environment), `SMTP_*` and `EMAIL_FROM` (Wishlist's mail account, sending as `Cook <mikita@mikitasolo.co>`), `UPSTASH_REDIS_REST_*` (an Upstash Redis database), `TURNSTILE_*` (a Cloudflare Turnstile widget for the app's hostnames), `SENTRY_*` / `NEXT_PUBLIC_SENTRY_DSN` (a Sentry project; the auth token only for source maps) and `CRON_SECRET` (any long random string, e.g. `openssl rand -base64 32`; Vercel Cron sends it to the cron routes in `vercel.json`).
 
 **Shipping to staging**: squash-merge a PR into `staging`. If it adds a migration, apply it to the Preview database first (`DATABASE_URL=<preview> npm run db:migrate`). Then `npm run smoke -- <staging URL>`.
 

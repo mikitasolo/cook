@@ -1,5 +1,5 @@
 import 'server-only';
-import { and, asc, eq, inArray, isNull, notInArray, sql, sum } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lt, notInArray, sql, sum } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { photos, recipes, type Photo } from '@/db/schema';
 
@@ -65,6 +65,11 @@ export async function coverPhotos(db: Db, recipeIds: string[]): Promise<Map<stri
 
 export class PhotoNotAttachable extends Error {}
 
+/** Already on this recipe, or an unattached upload by the actor. */
+function attachableBy(recipeId: string, actorId: string) {
+  return sql`(${photos.recipeId} = ${recipeId} or (${photos.recipeId} is null and ${photos.ownerId} = ${actorId}))`;
+}
+
 /**
  * Inside the recipe save's transaction: makes `photoIds`, in this order, the
  * recipe's photos. Each must be either already on this recipe or an
@@ -83,15 +88,17 @@ export async function setRecipePhotos(
     const usable = await tx
       .select({ id: photos.id })
       .from(photos)
-      .where(
-        and(
-          inArray(photos.id, ids),
-          sql`(${photos.recipeId} = ${recipeId} or (${photos.recipeId} is null and ${photos.ownerId} = ${actorId}))`
-        )
-      );
+      .where(and(inArray(photos.id, ids), attachableBy(recipeId, actorId)));
     if (usable.length !== ids.length) throw new PhotoNotAttachable();
     for (const [position, id] of ids.entries()) {
-      await tx.update(photos).set({ recipeId, position }).where(eq(photos.id, id));
+      // The check above isn't a lock: re-check in the write itself, so a photo
+      // swept (or handed back) in between refuses the save instead of vanishing.
+      const updated = await tx
+        .update(photos)
+        .set({ recipeId, position })
+        .where(and(eq(photos.id, id), attachableBy(recipeId, actorId)))
+        .returning({ id: photos.id });
+      if (updated.length !== 1) throw new PhotoNotAttachable();
     }
   }
   const dropped = await tx
@@ -139,6 +146,41 @@ export async function releaseUnattachedPhoto(
     .where(and(eq(photos.id, photoId), eq(photos.ownerId, userId), isNull(photos.recipeId)))
     .returning({ url: photos.url });
   return row?.url ?? null;
+}
+
+/**
+ * Uploads no save took are swept once they are this old (COOK-25). A week,
+ * not a day: a recipe form left open overnight on a phone must still save.
+ */
+export const UNATTACHED_PHOTO_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/** Most uploads swept in one run; the rest wait for the next. */
+export const SWEEP_BATCH = 500;
+
+/**
+ * Deletes uploads that were never saved onto a recipe (a closed tab, a crash)
+ * once they are older than `UNATTACHED_PHOTO_TTL_MS`, oldest first, at most
+ * `limit`. One conditional statement: the outer WHERE repeats both conditions,
+ * so a row a recipe save attached meanwhile is re-checked under its row lock
+ * and kept. Answers the deleted rows' URLs; the caller frees those files, and
+ * only those, after this has committed.
+ */
+export async function sweepUnattachedPhotos(
+  db: Db,
+  { now = new Date(), limit = SWEEP_BATCH }: { now?: Date; limit?: number } = {}
+): Promise<string[]> {
+  const cutoff = new Date(now.getTime() - UNATTACHED_PHOTO_TTL_MS);
+  const stale = and(isNull(photos.recipeId), lt(photos.createdAt, cutoff));
+  const oldest = db
+    .select({ id: photos.id })
+    .from(photos)
+    .where(stale)
+    .orderBy(asc(photos.createdAt))
+    .limit(limit);
+  const rows = await db
+    .delete(photos)
+    .where(and(inArray(photos.id, oldest), stale))
+    .returning({ url: photos.url });
+  return rows.map((row) => row.url);
 }
 
 export type { Photo };
