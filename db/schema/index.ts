@@ -7,4 +7,5 @@ export * from './mealPlan';
 export * from './photos';
 export * from './recipeMarks';
 export * from './recipes';
+export * from './shoppingLists';
 export * from './users';

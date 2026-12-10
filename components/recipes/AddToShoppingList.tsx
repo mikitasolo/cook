@@ -2,14 +2,15 @@
 
 import { ShoppingBasket } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
-import { plural } from '@/lib/plural';
+import { useT } from '@/lib/i18n/client';
 import type { IngredientLine } from '@/lib/recipes/types';
 import { addRecipeToList } from '@/lib/shoppingList';
 import { useShoppingList } from '@/lib/useShoppingList';
 
-/** Puts the ingredients as shown (at the chosen servings) on this browser's shopping list. */
+/** Puts the ingredients as shown (at the chosen servings) on the person's shopping list. */
 export function AddToShoppingList({
   userId,
   recipeTitle,
@@ -22,29 +23,36 @@ export function AddToShoppingList({
   /** The servings multiplier currently shown. */
   factor: number;
 }) {
+  const t = useT();
   const router = useRouter();
   const { showToast } = useToast();
-  const { update } = useShoppingList(userId);
+  const { apply } = useShoppingList(userId);
+  const [adding, setAdding] = useState(false);
 
-  const add = () => {
+  const add = async () => {
+    setAdding(true);
+    // Set each time the change runs (again, if another device's edit came first).
     let count = 0;
-    const saved = update((list) => {
+    const saved = await apply((list) => {
       const result = addRecipeToList(list, recipeTitle, lines, factor);
       count = result.added;
       return result.list;
     });
+    setAdding(false);
     if (!saved) {
-      showToast("Couldn't save the list in this browser.", { tone: 'error' });
+      showToast(t('shopping.notSaved'), { tone: 'error' });
       return;
     }
     showToast(
       count > 0
-        ? `Added ${plural(count, 'ingredient')} to your shopping list`
+        ? t('shopping.added', { count })
         : lines.some((line) => line.kind === 'item')
-          ? 'The shopping list is full'
-          : 'This recipe has no ingredients to add',
+          ? t('shopping.full')
+          : t('shopping.noIngredients'),
       count > 0
-        ? { action: { label: 'View list', onClick: () => router.push('/shopping-list') } }
+        ? {
+            action: { label: t('shopping.viewList'), onClick: () => router.push('/shopping-list') },
+          }
         : { tone: 'error' }
     );
   };
@@ -54,10 +62,11 @@ export function AddToShoppingList({
       variant="secondary"
       size="md"
       icon={ShoppingBasket}
-      onClick={add}
+      onClick={() => void add()}
+      pending={adding}
       className="mt-5 print:hidden"
     >
-      Add to shopping list
+      {adding ? t('shopping.adding') : t('shopping.add')}
     </Button>
   );
 }

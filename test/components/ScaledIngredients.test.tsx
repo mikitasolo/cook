@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScaledIngredients, ServingsStepper } from '@/components/recipes/ScaledIngredients';
 import type { IngredientLine } from '@/lib/recipes/types';
+
+// The shopping list button loads the list through server actions.
+vi.mock('@/app/(app)/shopping-list/actions', async () =>
+  (await import('./fakeShoppingServer')).fakeShoppingActions()
+);
 
 const lines: IngredientLine[] = [
   { id: 'a', kind: 'item', quantity: '1', unit: 'cup', name: 'flour', note: null },

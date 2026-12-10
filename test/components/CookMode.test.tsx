@@ -6,6 +6,10 @@ import { ToastProvider } from '@/components/ui/Toast';
 import type { CookStep } from '@/lib/recipes/cookMode';
 import type { IngredientLine } from '@/lib/recipes/types';
 
+// The shopping list button loads the list through server actions.
+vi.mock('@/app/(app)/shopping-list/actions', async () =>
+  (await import('./fakeShoppingServer')).fakeShoppingActions()
+);
 vi.mock('@/app/(app)/recipes/cookLogActions', () => ({ addCookLogAction: vi.fn() }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
