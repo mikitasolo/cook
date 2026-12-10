@@ -25,6 +25,17 @@ export const en = {
   'shell.signOut': 'Sign out',
   'shell.yourAccount': 'Your account',
 
+  // Offline (COOK-23)
+  'offline.banner':
+    'You’re offline: you can read recipes you’ve opened, but changes won’t save until you’re back online.',
+  'offline.title': 'You’re offline',
+  'offline.lead': 'This page isn’t saved on this device, but the recipes you’ve opened here are.',
+  'offline.saved': 'Saved on this device',
+  'offline.untitled': 'Untitled recipe',
+  'offline.none':
+    'Nothing is saved yet. Open a recipe while you’re online and it’s kept here for reading offline.',
+  'offline.retry': 'Try again',
+
   // Roles
   'role.owner': 'Owner',
   'role.editor': 'Can edit',
