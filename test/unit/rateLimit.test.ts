@@ -6,6 +6,7 @@ import {
   ipBucket,
   ipKey,
   LIMITS,
+  limiterPrefix,
   rateLimit,
   retryAfterText,
   storedKey,
@@ -120,6 +121,12 @@ describe('rateLimit', () => {
 });
 
 describe('helpers', () => {
+  it('namespaces every limiter under cook:, apart from Wishlist in the shared database', () => {
+    for (const name of Object.keys(LIMITS) as (keyof typeof LIMITS)[]) {
+      expect(limiterPrefix(name)).toBe(`cook:rl:${name}`);
+    }
+  });
+
   it('reads the client IP from the first forwarded hop', () => {
     expect(clientIp(new Headers({ 'x-forwarded-for': ' 203.0.113.7 , 10.0.0.1' }))).toBe(
       '203.0.113.7'

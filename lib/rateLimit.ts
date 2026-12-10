@@ -135,6 +135,16 @@ export const STORE_TIMEOUT_MS = 2_000;
 let limiters: Partial<Record<LimiterName, Limiter>> | null = null;
 let warned = false;
 
+/**
+ * Every key this app writes starts with `cook:`. The Redis database is shared
+ * with Wishlist (one free Upstash database per account), whose limiters may
+ * carry the same names; without the app prefix, someone using both apps would
+ * spend one sign-in allowance across the two.
+ */
+export function limiterPrefix(name: LimiterName): string {
+  return `cook:rl:${name}`;
+}
+
 function redisCredentials(): { url: string; token: string } | null {
   const url = process.env.UPSTASH_REDIS_REST_URL?.trim() || process.env.KV_REST_API_URL?.trim();
   const token =
@@ -158,7 +168,7 @@ function getLimiters(): Partial<Record<LimiterName, Limiter>> {
     built[name] = new Ratelimit({
       redis,
       limiter: Ratelimit.slidingWindow(spec.tokens, spec.window),
-      prefix: `rl:${name}`,
+      prefix: limiterPrefix(name),
       timeout: STORE_TIMEOUT_MS,
       // Upstash analytics would store raw keys and add a write to every check.
       analytics: false,
