@@ -11,7 +11,7 @@ export const maxDuration = 30;
 const NOT_A_PHOTO = 'That file isn’t a photo we can use. Try a JPEG, PNG, WebP or AVIF.';
 
 /**
- * Uploads one photo, not yet attached to anything: the recipe save attaches it
+ * Uploads one photo, not yet attached to anything: a recipe or cook log save attaches it
  * by id (lib/photos/data.ts). Re-encoded on the way in (lib/photos/process.ts).
  */
 export async function POST(request: Request) {

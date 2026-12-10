@@ -85,6 +85,56 @@ describe('PhotosEditor', () => {
     expect(screen.getByTestId('order')).toHaveTextContent('');
   });
 
+  /** A fetch whose uploads answer only when the test says so. */
+  function heldUploads() {
+    const pending: Array<() => void> = [];
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE') return Promise.resolve(new Response(null, { status: 204 }));
+      const id = `up${pending.length + 1}`;
+      return new Promise<Response>((resolve) =>
+        pending.push(() => resolve(new Response(JSON.stringify(photo(id)), { status: 201 })))
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return { fetchMock, answer: (i: number) => pending[i]() };
+  }
+
+  // regression: each upload built on the list it started from, so a photo
+  // removed while another was uploading came back when that one finished.
+  it('keeps a removal made while another upload is running', async () => {
+    const { answer } = heldUploads();
+    const user = userEvent.setup();
+    render(<Editor />);
+    await user.upload(screen.getByLabelText('Add photos'), [
+      new File(['x'], 'a.jpg', { type: 'image/jpeg' }),
+      new File(['y'], 'b.jpg', { type: 'image/jpeg' }),
+    ]);
+    answer(0);
+    await waitFor(() => expect(screen.getByTestId('order')).toHaveTextContent('up1'));
+    await user.click(screen.getByRole('button', { name: 'Remove cover photo' }));
+    await waitFor(() => expect(screen.getByTestId('order')).toHaveTextContent(/^$/));
+    await waitFor(() => expect(screen.getAllByLabelText('Uploading photo')).toHaveLength(1));
+    answer(1);
+    await waitFor(() => expect(screen.getByTestId('order')).toHaveTextContent(/^up2$/));
+  });
+
+  it('hands back an upload that lands after the form has gone', async () => {
+    const { fetchMock, answer } = heldUploads();
+    const { unmount } = render(<Editor />);
+    await userEvent.upload(
+      screen.getByLabelText('Add photos'),
+      new File(['x'], 'a.jpg', { type: 'image/jpeg' })
+    );
+    unmount();
+    answer(0);
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith('/api/photos/up1', {
+        method: 'DELETE',
+        keepalive: true,
+      })
+    );
+  });
+
   it('stops offering uploads at eleven', () => {
     render(<Editor initial={Array.from({ length: 11 }, (_, i) => photo(`p${i}`))} />);
     expect(screen.queryByRole('button', { name: 'Add photos' })).not.toBeInTheDocument();

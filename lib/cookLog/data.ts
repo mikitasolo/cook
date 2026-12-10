@@ -3,6 +3,7 @@ import { avg, count, desc, eq, inArray, max } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { cookLogs, users, type CookLog } from '@/db/schema';
 import type { CookbookRole } from '@/lib/access';
+import { logPhotos, type PhotoView } from '@/lib/photos/data';
 
 export interface CookLogEntry {
   id: string;
@@ -12,6 +13,8 @@ export interface CookLogEntry {
   /** Display name, or null when the cook's account is gone. Never an email. */
   cookName: string | null;
   mine: boolean;
+  /** How it came out: up to MAX_LOG_PHOTOS, shown to anyone who can open the cookbook. */
+  photos: PhotoView[];
 }
 
 export interface CookStats {
@@ -40,7 +43,15 @@ export async function listCookLog(
     .leftJoin(users, eq(users.id, cookLogs.userId))
     .where(eq(cookLogs.recipeId, recipeId))
     .orderBy(desc(cookLogs.cookedOn), desc(cookLogs.createdAt));
-  return rows.map(({ userId, ...row }) => ({ ...row, mine: userId === viewerId }));
+  const photos = await logPhotos(
+    db,
+    rows.map((row) => row.id)
+  );
+  return rows.map(({ userId, ...row }) => ({
+    ...row,
+    mine: userId === viewerId,
+    photos: photos.get(row.id) ?? [],
+  }));
 }
 
 /** Stats for many recipes at once (cards), keyed by recipe id. */

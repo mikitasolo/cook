@@ -38,7 +38,19 @@ describe('cookLogInputSchema', () => {
       cookedOn: '2026-12-09',
       rating: null,
       notes: null,
+      photos: [],
     });
+  });
+
+  it('takes photo ids in order, at most three', () => {
+    const base = { cookedOn: '2026-12-09', rating: null, notes: '' };
+    expect(schema.parse({ ...base, photos: [{ id: 'b' }, { id: 'a' }] }).photos).toEqual([
+      'b',
+      'a',
+    ]);
+    const four = ['a', 'b', 'c', 'd'].map((id) => ({ id }));
+    expect(schema.safeParse({ ...base, photos: four }).success).toBe(false);
+    expect(schema.safeParse({ ...base, photos: [{ id: '' }] }).success).toBe(false);
   });
 
   it('allows tomorrow (time zones ahead of UTC) but nothing later', () => {

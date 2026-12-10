@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Db } from '@/db/client';
-import { photos, recipes } from '@/db/schema';
+import { cookLogs, photos, recipes } from '@/db/schema';
 import { setupTestDb, testDb } from '../db';
 import { seedFamily } from './seed';
 
@@ -218,5 +218,27 @@ describe('sweepUnattachedPhotos', () => {
     );
     expect(await data.sweepUnattachedPhotos(testDb())).toEqual([]);
     expect(await photoIds()).toEqual([upload]);
+  });
+
+  // regression: the sweep took "unattached" to mean `recipe_id IS NULL`, so once
+  // photos could go on a cook log entry (COOK-26) it would have deleted every
+  // log photo a week after upload.
+  it('never takes a photo on a cook log entry, however old', async () => {
+    const { owner, viewer, cookbookId } = await seedFamily();
+    const recipeId = await seedRecipe(cookbookId, owner);
+    const [log] = await testDb()
+      .insert(cookLogs)
+      .values({ recipeId, userId: viewer, cookedOn: '2026-12-01' })
+      .returning();
+    const upload = await seedPhoto(viewer, 30 * DAY);
+    await testDb().transaction((tx) =>
+      data.setLogPhotos(tx, { cookLogId: log.id, actorId: viewer, photoIds: [upload] })
+    );
+    expect(await data.sweepUnattachedPhotos(testDb())).toEqual([]);
+    expect(await photoIds()).toEqual([upload]);
+
+    const res = await GET(cronRequest(`Bearer ${SECRET}`));
+    expect(await res.json()).toEqual({ deleted: 0 });
+    expect(storage.remove).not.toHaveBeenCalled();
   });
 });

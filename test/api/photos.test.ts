@@ -268,6 +268,7 @@ describe('photo bookkeeping', () => {
     await seedPhoto(owner);
     expect(await data.usedPhotoBytes(testDb(), owner)).toBe(200);
     expect(await data.coverPhotos(testDb(), [])).toEqual(new Map());
-    expect(await data.photoUrlsOfRecipes(testDb(), [])).toEqual([]);
+    expect(await data.lockPhotoUrlsOfRecipes(testDb(), [])).toEqual([]);
+    expect(await data.logPhotos(testDb(), [])).toEqual(new Map());
   });
 });

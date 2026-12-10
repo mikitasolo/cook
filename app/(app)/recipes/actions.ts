@@ -18,7 +18,7 @@ import {
   type FieldErrors,
   type RecipeInput,
 } from '@/lib/recipes/types';
-import { PhotoNotAttachable, photoUrlsOfRecipes, setRecipePhotos } from '@/lib/photos/data';
+import { lockPhotoUrlsOfRecipes, PhotoNotAttachable, setRecipePhotos } from '@/lib/photos/data';
 import { getPhotoStorage } from '@/lib/photos/storage';
 import { getCurrentUser } from '@/lib/session';
 
@@ -182,8 +182,12 @@ export async function deleteRecipeAction(recipeId: string): Promise<{ error: str
   if (!found) return { error: GONE };
   if (!can(found.access.role, 'editRecipes')) return { error: NOT_EDITOR };
 
-  const files = await photoUrlsOfRecipes(db, [recipeId]);
-  await deleteRecipe(db, recipeId);
+  // The recipe's photos and its log entries' photos; rows cascade, files go after commit.
+  const files = await db.transaction(async (tx) => {
+    const urls = await lockPhotoUrlsOfRecipes(tx, [recipeId]);
+    await deleteRecipe(tx, recipeId);
+    return urls;
+  });
   await getPhotoStorage().remove(files);
   revalidatePath(`/cookbooks/${found.recipe.cookbookId}`);
   revalidatePath('/');

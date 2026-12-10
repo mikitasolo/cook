@@ -6,7 +6,7 @@ import { getPhotoStorage } from '@/lib/photos/storage';
 export const dynamic = 'force-dynamic';
 
 /**
- * Daily (vercel.json): deletes photo uploads no recipe save took, a week after
+ * Daily (vercel.json): deletes photo uploads no recipe or cook log save took, a week after
  * upload, then frees exactly the files of the rows it deleted. Off (404) when
  * `CRON_SECRET` is unset; 401 without the right bearer token. Logs counts only.
  */
