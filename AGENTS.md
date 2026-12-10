@@ -115,6 +115,7 @@ Labels: one **Type** (Feature / Bug / Improvement / Tech debt — maps to the co
 - **Import from a web page** (`lib/recipeImport/`) only fills the new-recipe form, never saves; the server fetches the page through the SSRF guard (https, default port, public addresses checked at connect time and on every redirect, time and size caps, HTML only); recipe data comes from schema.org JSON-LD only; logs carry the host, never the URL.
 - **Tags and search**: tags are normalised `text[]` (10 max); search matches every word against the recipe's normalised `search_text` (written on every save via `buildSearchText`), only in cookbooks the searcher can open, decided in the same query. A new searchable field goes into `buildSearchText` (and a backfill).
 - **Cook log**: anyone who can open the cookbook logs a cook (calendar date, optional 1–5 rating, notes); you edit your own, the owner may delete any (`canChangeLog`). Stats (times cooked, last day, average of rated entries) are derived by `cookStats`, never stored.
+- **Scaling and unit conversion** are display-only (`lib/recipes/scale.ts`): stored quantities and units stay as typed, a quantity that isn't understood shows unchanged, unknown units are scaled but never converted.
 - **Cards** are the accessible-card pattern: only the title is the link, stretched over the card; meta sits outside it.
 
 ### [Backend & platform](docs/agents/backend.md)

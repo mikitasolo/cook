@@ -31,6 +31,13 @@
 
 - The recipe page is for a phone in a kitchen: `text-lg` ingredients and steps, numbered steps, ingredients you can tick off (screen-only state, not saved), facts (serves, prep, cook, total) in one row. On wide screens ingredients stay in a sticky left column.
 
+## Scaling and unit conversion
+
+- **Display only, never saved.** `lib/recipes/scale.ts` computes what to show from the stored text quantity and unit (which stay as typed); nothing is written back. `ScaledIngredients` (`components/recipes/`) is the servings stepper + units select above `IngredientChecklist`, used on the recipe page and in cook mode; the choice is kept in `localStorage` under `cook:scale:<recipeId>`. No `servings` on the recipe: no stepper (the units select still works).
+- **Conservative parse** (`parseQuantity`): integers, `.`/`,` decimals, fractions, unicode fractions, mixed numbers, ranges (`-`, `–`, `to`, `до`). The whole text must be understood, otherwise the line is shown exactly as typed (unit too). "1,500" and "1-1/2" are deliberately not parsed.
+- **Format** (`formatNumber`): nice fractions (⅛ ¼ ⅓ ⅜ ½ ⅝ ⅔ ¾ ⅞, "1½") under 10, halves to 20, whole numbers above; a quantity written with a decimal comma comes back as decimals.
+- **Units**: metric (g kg ml l) and US (tsp tbsp fl oz cup oz lb) in English and Russian abbreviations (г, кг, мл, л, ч. л., ст. л., стакан, фунт…). Converting picks the unit that fits the amount (1000 ml → l, 4 tbsp → ¼ cup); a unit of the chosen system is only scaled; unknown units are scaled, never converted. Add aliases to `ALIASES`.
+
 ## Cook mode
 
 - `/recipes/[id]/cook` (`components/cookMode/`): opened through `getRecipeForUser` like the recipe page (not found → 404); anyone who can read the recipe may use it, and the final "I cooked this" shows only if they can `log`. Entry point is the "Cook mode" link on the recipe page.

@@ -5,7 +5,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type TouchEvent } from 'react';
 import { CookLogButton } from '@/components/cookLog/CookLogButton';
-import { IngredientChecklist } from '@/components/recipes/IngredientChecklist';
+import { ScaledIngredients } from '@/components/recipes/ScaledIngredients';
 import { Button, buttonClassName } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { moveStep, swipeDelta, type CookStep } from '@/lib/recipes/cookMode';
@@ -21,6 +21,8 @@ interface CookModeProps {
   title: string;
   steps: CookStep[];
   ingredients: IngredientLine[];
+  /** Servings the recipe is written for, to scale the ingredients from. */
+  servings: number | null;
   /** Whether this person may log a cook (anyone who can open the cookbook). */
   canLog: boolean;
   exitHref: string;
@@ -30,7 +32,15 @@ interface CookModeProps {
  * Full-screen, one step at a time. Moves with the buttons, ← / →, or a swipe;
  * the last screen offers "I cooked this". Ticks are client-only (localStorage).
  */
-export function CookMode({ recipeId, title, steps, ingredients, canLog, exitHref }: CookModeProps) {
+export function CookMode({
+  recipeId,
+  title,
+  steps,
+  ingredients,
+  servings,
+  canLog,
+  exitHref,
+}: CookModeProps) {
   const [index, setIndex] = useState(0);
   const [showIngredients, setShowIngredients] = useState(false);
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -122,7 +132,12 @@ export function CookMode({ recipeId, title, steps, ingredients, canLog, exitHref
           className="absolute inset-0 z-10 overflow-y-auto bg-paper px-4 py-6 sm:px-6"
         >
           <div className="mx-auto max-w-2xl">
-            <IngredientChecklist lines={ingredients} storageKey={`cook:ticks:${recipeId}`} />
+            <ScaledIngredients
+              recipeId={recipeId}
+              baseServings={servings}
+              lines={ingredients}
+              tickKey={`cook:ticks:${recipeId}`}
+            />
           </div>
         </section>
 

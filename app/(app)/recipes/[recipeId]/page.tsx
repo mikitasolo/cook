@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CookLogButton } from '@/components/cookLog/CookLogButton';
 import { CookLogSection } from '@/components/cookLog/CookLogSection';
-import { IngredientChecklist } from '@/components/recipes/IngredientChecklist';
 import { PhotoGallery } from '@/components/recipes/PhotoGallery';
 import { RecipeActions } from '@/components/recipes/RecipeActions';
+import { ScaledIngredients } from '@/components/recipes/ScaledIngredients';
 import { TagChips } from '@/components/recipes/TagChips';
 import { buttonClassName } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
@@ -127,9 +127,11 @@ export default async function RecipePage({ params }: Props) {
             Ingredients
           </h2>
           {recipe.ingredients.length > 0 ? (
-            <IngredientChecklist
+            <ScaledIngredients
+              recipeId={recipe.id}
+              baseServings={recipe.servings}
               lines={recipe.ingredients}
-              storageKey={`cook:ticks:${recipe.id}`}
+              tickKey={`cook:ticks:${recipe.id}`}
             />
           ) : (
             <p className="text-muted">No ingredients listed.</p>
