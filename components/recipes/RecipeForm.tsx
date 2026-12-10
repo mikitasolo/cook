@@ -11,6 +11,7 @@ import { Input, Textarea } from '@/components/ui/Input';
 import { parseIngredientBlock, parseStepBlock } from '@/lib/recipes/parseIngredients';
 import { LIMITS, type FieldErrors, type IngredientLine, type StepLine } from '@/lib/recipes/types';
 import { LineList } from './LineList';
+import { useLeaveGuard } from './useLeaveGuard';
 import { PhotosEditor, releaseUpload } from './PhotosEditor';
 import { TagInput } from './TagInput';
 import type { PhotoView } from '@/lib/photos/data';
@@ -85,7 +86,6 @@ export function RecipeForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [pasteTarget, setPasteTarget] = useState<'ingredients' | 'steps' | null>(null);
-  const [confirmLeave, setConfirmLeave] = useState(false);
   const errorRef = useRef<HTMLParagraphElement>(null);
   // Photos uploaded in this form and not saved yet: handed back if let go.
   const [fresh] = useState(() => new Set<string>());
@@ -95,6 +95,9 @@ export function RecipeForm({
     () => startDirty || JSON.stringify(draft) !== startingPoint,
     [draft, startingPoint, startDirty]
   );
+
+  // In-app links and the back button ask first too (a save is exempt through `saving`).
+  const guard = useLeaveGuard(dirty, saving);
 
   // Leaving the page (reload, close, typed URL) with unsaved changes asks first.
   useEffect(() => {
@@ -455,7 +458,7 @@ export function RecipeForm({
 
       <div className="sticky bottom-0 -mx-4 flex justify-end gap-3 border-t border-line bg-paper/90 px-4 py-3 backdrop-blur-md sm:mx-0 sm:rounded-xl sm:border sm:px-4">
         {dirty ? (
-          <Button variant="ghost" onClick={() => setConfirmLeave(true)} disabled={pending}>
+          <Button variant="ghost" onClick={() => guard.request(cancelHref)} disabled={pending}>
             Cancel
           </Button>
         ) : (
@@ -470,23 +473,26 @@ export function RecipeForm({
 
       <PasteDialog target={pasteTarget} onClose={() => setPasteTarget(null)} onAdd={addPasted} />
       <Dialog
-        open={confirmLeave}
-        onClose={() => setConfirmLeave(false)}
+        open={guard.target !== null}
+        onClose={guard.stay}
         title="Discard your changes?"
         description="What you’ve changed here isn’t saved."
         size="sm"
         footer={
           <>
-            <Button variant="ghost" size="md" onClick={() => setConfirmLeave(false)} autoFocus>
+            <Button variant="ghost" size="md" onClick={guard.stay} autoFocus>
               Keep editing
             </Button>
-            <Link
-              href={cancelHref as Route}
-              onClick={() => fresh.forEach(releaseUpload)}
-              className={buttonClassName({ variant: 'danger', size: 'md' })}
+            <Button
+              variant="danger"
+              size="md"
+              onClick={() => {
+                fresh.forEach(releaseUpload);
+                guard.leave();
+              }}
             >
               Discard
-            </Link>
+            </Button>
           </>
         }
       />

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components/ui/Toast';
 import { EMPTY_DRAFT, RecipeForm, type RecipeDraft } from '@/components/recipes/RecipeForm';
 import { moveLine } from '@/components/recipes/LineList';
@@ -14,6 +14,11 @@ vi.mock('next/link', () => ({
     </a>
   ),
 }));
+
+const push = vi.fn();
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+
+beforeEach(() => push.mockClear());
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function () {
@@ -37,6 +42,10 @@ function setup(initial: RecipeDraft = EMPTY_DRAFT) {
         cancelHref="/cookbooks/c1"
         submitLabel="Save recipe"
       />
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+      <a href="/cookbooks">Home</a>
+      <a href="https://example.com/x">Elsewhere</a>
+      <a href="#top">Jump</a>
     </ToastProvider>
   );
   return { onSave, user: userEvent.setup() };
@@ -99,7 +108,87 @@ describe('RecipeForm', () => {
     await user.type(screen.getByRole('textbox', { name: 'Recipe name' }), 'X');
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.getByRole('dialog', { name: 'Discard your changes?' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Discard' })).toHaveAttribute('href', '/cookbooks/c1');
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(push).toHaveBeenCalledWith('/cookbooks/c1');
+  });
+
+  describe('leaving through a link or the back button', () => {
+    it('lets a clean form go', async () => {
+      const { user } = setup();
+      const click = vi.fn((e: MouseEvent) => e.preventDefault());
+      document.addEventListener('click', click);
+      await user.click(screen.getByRole('link', { name: 'Home' }));
+      document.removeEventListener('click', click);
+      expect(screen.queryByRole('dialog', { name: 'Discard your changes?' })).toBeNull();
+      expect(click).toHaveBeenCalled();
+    });
+
+    it('holds an in-app link while dirty, and goes on Discard', async () => {
+      const { user } = setup();
+      await user.type(screen.getByRole('textbox', { name: 'Recipe name' }), 'X');
+      await user.click(screen.getByRole('link', { name: 'Home' }));
+      expect(screen.getByRole('dialog', { name: 'Discard your changes?' })).toBeInTheDocument();
+      expect(push).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Discard' }));
+      expect(push).toHaveBeenCalledWith('/cookbooks');
+    });
+
+    it('stays put on Keep editing', async () => {
+      const { user } = setup();
+      await user.type(screen.getByRole('textbox', { name: 'Recipe name' }), 'X');
+      await user.click(screen.getByRole('link', { name: 'Home' }));
+      await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+      expect(push).not.toHaveBeenCalled();
+      expect(screen.getByRole('textbox', { name: 'Recipe name' })).toHaveValue('X');
+    });
+
+    it('ignores external links, in-page jumps and modified clicks', async () => {
+      const { user } = setup();
+      await user.type(screen.getByRole('textbox', { name: 'Recipe name' }), 'X');
+      const swallow = (e: MouseEvent) => e.preventDefault();
+      document.addEventListener('click', swallow);
+      await user.click(screen.getByRole('link', { name: 'Elsewhere' }));
+      await user.click(screen.getByRole('link', { name: 'Jump' }));
+      await user.keyboard('{Control>}');
+      await user.click(screen.getByRole('link', { name: 'Home' }));
+      await user.keyboard('{/Control}');
+      document.removeEventListener('click', swallow);
+      expect(screen.queryByRole('dialog', { name: 'Discard your changes?' })).toBeNull();
+    });
+
+    it('asks on the back button while dirty', async () => {
+      const { user } = setup();
+      await user.type(screen.getByRole('textbox', { name: 'Recipe name' }), 'X');
+      fireEvent(window, new PopStateEvent('popstate'));
+      expect(
+        await screen.findByRole('dialog', { name: 'Discard your changes?' })
+      ).toBeInTheDocument();
+    });
+
+    it('pushes a fresh history step when edits start again after a clean back press', async () => {
+      // regression: the sentinel step was only pushed once, so a back press while clean used it
+      // up and the next edit's back press left unguarded
+      const { user } = setup();
+      const push = vi.spyOn(window.history, 'pushState');
+      const name = screen.getByRole('textbox', { name: 'Recipe name' });
+      await user.type(name, 'X');
+      expect(push).toHaveBeenCalledTimes(1);
+      await user.clear(name);
+      fireEvent(window, new PopStateEvent('popstate'));
+      await user.type(name, 'Y');
+      expect(push).toHaveBeenCalledTimes(2);
+      push.mockRestore();
+    });
+
+    it('does not ask when saving', async () => {
+      const { user, onSave } = setup();
+      onSave.mockImplementation(async () => {
+        await user.click(screen.getByRole('link', { name: 'Home' }));
+      });
+      await user.type(screen.getByRole('textbox', { name: 'Recipe name' }), 'X');
+      await user.click(screen.getByRole('button', { name: 'Save recipe' }));
+      expect(screen.queryByRole('dialog', { name: 'Discard your changes?' })).toBeNull();
+    });
   });
 
   it('reorders with the keyboard on the handle, and from the row menu', async () => {

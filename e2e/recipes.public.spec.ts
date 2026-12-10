@@ -37,6 +37,17 @@ test('add a recipe by pasting, cook from it, edit it, delete it', async ({ page 
 
   await page.getByRole('link', { name: 'Edit' }).click();
   await page.getByRole('textbox', { name: 'Recipe name' }).fill('Grandma’s syrniki');
+
+  // An unsaved edit asks before a header link leaves, and before the back button does.
+  await page.getByRole('link', { name: 'Cook, home' }).click();
+  const discard = page.getByRole('dialog', { name: 'Discard your changes?' });
+  await expect(discard).toBeVisible();
+  await discard.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(page.getByRole('textbox', { name: 'Recipe name' })).toHaveValue('Grandma’s syrniki');
+  await page.goBack();
+  await expect(discard).toBeVisible();
+  await discard.getByRole('button', { name: 'Keep editing' }).click();
+
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Grandma’s syrniki' })).toBeVisible();
 

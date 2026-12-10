@@ -9,6 +9,7 @@ vi.mock('@/app/(app)/recipes/actions', () => ({ deleteRecipeAction }));
 vi.mock('next/image', () => ({
   default: ({ src, alt }: { src: string; alt: string }) => <img src={src} alt={alt} />,
 }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>
@@ -227,7 +228,7 @@ describe('RecipeForm, discarding with fresh uploads', () => {
     );
     await screen.findByRole('img', { name: 'Cover photo' });
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    await user.click(screen.getByRole('link', { name: 'Discard' }));
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
     expect(fetchMock).toHaveBeenCalledWith('/api/photos/fresh1', {
       method: 'DELETE',
       keepalive: true,

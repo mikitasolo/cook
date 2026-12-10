@@ -7,6 +7,7 @@ import { NewRecipe } from '@/components/recipes/NewRecipe';
 import type { RecipeDraft } from '@/components/recipes/RecipeForm';
 import { ToastProvider } from '@/components/ui/Toast';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>
