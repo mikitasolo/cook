@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Select } from '@/components/ui/Select';
+import { plural } from '@/lib/plural';
 import { LIMITS } from '@/lib/recipes/types';
 import { isConvertible, scaleFactor, type UnitSystem } from '@/lib/recipes/scale';
 import type { IngredientLine } from '@/lib/recipes/types';
@@ -129,7 +130,7 @@ export function ScaledIngredients({
   return (
     <div>
       {(baseServings != null || canConvert) && (
-        <div className="mb-5 flex flex-col gap-3 rounded-xl border border-line bg-surface p-3">
+        <div className="mb-5 flex flex-col gap-3 rounded-xl border border-line bg-surface p-3 print:hidden">
           {baseServings != null && servings != null && (
             <ServingsStepper value={servings} base={baseServings} onChange={changeServings} />
           )}
@@ -148,6 +149,16 @@ export function ScaledIngredients({
             </label>
           )}
         </div>
+      )}
+      {(servings != null || system !== 'original') && (
+        <p className="mb-3 hidden text-sm text-muted print:block">
+          {[
+            servings != null ? `Serves ${plural(servings, 'person', 'people')}` : '',
+            system === 'metric' ? 'metric units' : system === 'us' ? 'US units' : '',
+          ]
+            .filter(Boolean)
+            .join(', ')}
+        </p>
       )}
       <IngredientChecklist lines={lines} storageKey={tickKey} factor={factor} system={system} />
     </div>

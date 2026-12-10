@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { CookLogButton } from '@/components/cookLog/CookLogButton';
 import { CookLogSection } from '@/components/cookLog/CookLogSection';
 import { PhotoGallery } from '@/components/recipes/PhotoGallery';
+import { PrintButton } from '@/components/recipes/PrintButton';
 import { RecipeActions } from '@/components/recipes/RecipeActions';
 import { ScaledIngredients } from '@/components/recipes/ScaledIngredients';
 import { TagChips } from '@/components/recipes/TagChips';
@@ -65,10 +66,10 @@ export default async function RecipePage({ params }: Props) {
   );
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12 print:max-w-none print:p-0">
       <Link
         href={`/cookbooks/${access.cookbook.id}` as Route}
-        className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 text-sm font-medium text-muted hover:text-ink"
+        className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 text-sm font-medium text-muted hover:text-ink print:hidden"
       >
         <Icon icon={ChevronLeft} size="sm" />
         {access.cookbook.name}
@@ -79,7 +80,7 @@ export default async function RecipePage({ params }: Props) {
           <h1 className="text-3xl [overflow-wrap:break-word] sm:text-4xl">{recipe.title}</h1>
           {recipe.description && <p className="mt-3 text-lg text-muted">{recipe.description}</p>}
         </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2 print:hidden">
           {steps.some((line) => line.kind === 'step') && (
             <Link
               href={`/recipes/${recipe.id}/cook` as Route}
@@ -89,6 +90,7 @@ export default async function RecipePage({ params }: Props) {
               Cook mode
             </Link>
           )}
+          <PrintButton />
           {can(access.role, 'log') && <CookLogButton recipeId={recipe.id} />}
           {can(access.role, 'editRecipes') && (
             <RecipeActions recipeId={recipe.id} title={recipe.title} />
@@ -97,21 +99,29 @@ export default async function RecipePage({ params }: Props) {
       </header>
 
       {photos.length > 0 && (
-        <div className="mt-6 max-w-3xl">
+        <div className="mt-6 max-w-3xl print:hidden">
           <PhotoGallery photos={photos} title={recipe.title} />
         </div>
       )}
 
       {recipe.tags.length > 0 && (
-        <div className="mt-5">
+        <div className="mt-5 print:hidden">
           <TagChips cookbookId={access.cookbook.id} tags={recipe.tags} label="Tags" />
         </div>
       )}
 
       {facts.length > 0 && (
-        <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3 border-y border-line py-4">
+        <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3 border-y border-line py-4 print:mt-4 print:py-2">
           {facts.map((fact) => (
-            <div key={fact.label}>
+            <div
+              key={fact.label}
+              // The ingredient list prints its own (possibly scaled) servings line.
+              className={
+                fact.label === 'Serves' && recipe.ingredients.length > 0
+                  ? 'print:hidden'
+                  : undefined
+              }
+            >
               <dt className="text-xs font-medium tracking-wide text-muted uppercase">
                 {fact.label}
               </dt>
@@ -121,8 +131,11 @@ export default async function RecipePage({ params }: Props) {
         </dl>
       )}
 
-      <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-        <section aria-labelledby="ingredients" className="lg:sticky lg:top-24 lg:self-start">
+      <div className="mt-10 grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] print:mt-5 print:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] print:gap-8">
+        <section
+          aria-labelledby="ingredients"
+          className="lg:sticky lg:top-24 lg:self-start print:static"
+        >
           <h2 id="ingredients" className="mb-4 text-2xl">
             Ingredients
           </h2>
@@ -143,14 +156,17 @@ export default async function RecipePage({ params }: Props) {
             Method
           </h2>
           {steps.length > 0 ? (
-            <ol className="space-y-6">
+            <ol className="space-y-6 print:space-y-3">
               {steps.map((line) =>
                 line.kind === 'section' ? (
-                  <li key={line.id} className="pt-2 font-serif text-xl font-semibold">
+                  <li
+                    key={line.id}
+                    className="pt-2 font-serif text-xl font-semibold print:break-after-avoid"
+                  >
                     {line.title}
                   </li>
                 ) : (
-                  <li key={line.id} className="flex gap-4">
+                  <li key={line.id} className="flex gap-4 print:break-inside-avoid">
                     <span
                       aria-hidden
                       className="w-7 shrink-0 text-right font-serif text-2xl leading-7 font-semibold text-accent"
@@ -170,7 +186,7 @@ export default async function RecipePage({ params }: Props) {
           )}
 
           {recipe.notes && (
-            <aside className="mt-10 rounded-xl border border-line bg-surface p-5">
+            <aside className="mt-10 rounded-xl border border-line bg-surface p-5 print:mt-6 print:break-inside-avoid print:bg-transparent">
               <h2 className="mb-2 text-lg">Notes</h2>
               <p className="whitespace-pre-line text-muted">{recipe.notes}</p>
             </aside>
@@ -191,13 +207,15 @@ export default async function RecipePage({ params }: Props) {
           )}
         </section>
       </div>
-      <CookLogSection
-        entries={log}
-        stats={stats}
-        role={access.role}
-        viewerId={user.id}
-        currentYear={currentYear}
-      />
+      <div className="print:hidden">
+        <CookLogSection
+          entries={log}
+          stats={stats}
+          role={access.role}
+          viewerId={user.id}
+          currentYear={currentYear}
+        />
+      </div>
     </main>
   );
 }

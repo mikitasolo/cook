@@ -28,7 +28,7 @@ test('add a recipe by pasting, cook from it, edit it, delete it', async ({ page 
 
   await page.getByRole('button', { name: 'Save recipe' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Syrniki' })).toBeVisible();
-  await expect(page.getByText('4 people')).toBeVisible();
+  await expect(page.getByText('4 people', { exact: true })).toBeVisible();
 
   const flour = page.getByRole('checkbox', { name: /муки/ });
   await flour.check();

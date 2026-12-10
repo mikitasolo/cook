@@ -14,6 +14,7 @@ A private cookbook for your family: save recipes with their ingredients, steps a
 - Recent activity on a shared cookbook's page: the last 10 recipes added, cooks logged (with the rating) and people who joined, by display name
 - Cook mode: a full-screen, one-step-at-a-time view of a recipe (`/recipes/<id>/cook`) with big type, ← / → or swipe to move, ingredient ticks, one-tap timers for durations in a step, the screen kept awake where the browser allows, and "I cooked this" at the end
 - Scale and convert: change the servings on a recipe (or in cook mode) and the quantities follow, in nice fractions; view units as written, metric or US. Display only: the saved recipe never changes
+- Print a recipe: a clean black-on-white page with just the title, servings, ingredients and method, as scaled on screen
 - Cook log: "I cooked this" with the date, a 1–5 rating and notes; every recipe keeps its history (who, when, how it went), times cooked and average rating, also shown on its card
 - Light, dark or system theme
 - Abuse protection: rate limits on sign-in links, photo uploads, invite links and recipe imports; a Cloudflare Turnstile bot check on sign-in
