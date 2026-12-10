@@ -19,8 +19,19 @@ import {
   type RecipeInput,
 } from '@/lib/recipes/types';
 import { isForeignKeyViolation } from '@/lib/dbErrors';
-import { lockPhotoUrlsOfRecipes, PhotoNotAttachable, setRecipePhotos } from '@/lib/photos/data';
+import { copyPhotoFiles, PhotoCopyFailed, type CopiedPhotoFile } from '@/lib/photos/copy';
+import {
+  addCopiedPhotos,
+  lockPhotoQuota,
+  lockPhotoUrlsOfRecipes,
+  PhotoNotAttachable,
+  recipePhotoFiles,
+  setRecipePhotos,
+  USER_PHOTO_QUOTA_BYTES,
+  usedPhotoBytes,
+} from '@/lib/photos/data';
 import { getPhotoStorage } from '@/lib/photos/storage';
+import { rateLimit, retryAfterText, userKey } from '@/lib/rateLimit';
 import { getCurrentUser } from '@/lib/session';
 
 export type SaveRecipeResult = { error: string; fieldErrors?: FieldErrors };
@@ -111,9 +122,12 @@ export async function updateRecipeAction(
 const TARGET_GONE = "That cookbook isn't available any more.";
 const NOT_TARGET_EDITOR = 'You can only copy into a cookbook you can add recipes to.';
 const SAME_COOKBOOK = 'This recipe is already in that cookbook. Pick another one.';
+const COPY_NO_SPACE =
+  'This recipe’s photos won’t fit in your photo space. Remove some photos first.';
+const COPY_PHOTOS_FAILED = 'The photos couldn’t be copied. Try again.';
 
 class CopyRefused extends Error {
-  constructor(readonly reason: 'source' | 'not-found' | 'forbidden') {
+  constructor(readonly reason: 'source' | 'not-found' | 'forbidden' | 'quota') {
     super(reason);
   }
 }
@@ -122,10 +136,24 @@ function targetRefusal(reason: 'not-found' | 'forbidden'): string {
   return reason === 'forbidden' ? NOT_TARGET_EDITOR : TARGET_GONE;
 }
 
+function copyRefusal(reason: CopyRefused['reason']): string {
+  if (reason === 'source') return GONE;
+  if (reason === 'quota') return COPY_NO_SPACE;
+  return targetRefusal(reason);
+}
+
 /**
  * Copies a recipe the caller can read into another cookbook they may add
- * recipes to, as a new recipe of their own, then opens the copy. Photos and
- * the cook log stay with the original.
+ * recipes to, as a new recipe of their own, with its photos, then opens the
+ * copy. The cook log (and its photos) stays with the original.
+ *
+ * Photos (COOK-33): each one gets a new file of the copier's own, copied
+ * inside the store before the transaction and recorded in it as the copier's
+ * photo on the copy, so deleting either recipe frees only its own files. They
+ * count against the copier's photo quota and, one each, the `upload` rate
+ * limit (spent before copying, so a copy refused later still spent them, as
+ * a failed upload does); over either, nothing is copied. A transaction that rolls back frees
+ * every copied file; a photo taken off the source meanwhile isn't kept.
  */
 export async function copyRecipeAction(
   recipeId: string,
@@ -143,9 +171,41 @@ export async function copyRecipeAction(
   const target = await authorizeCookbook(db, userId, targetCookbookId, 'editRecipes');
   if (!target.ok) return { error: targetRefusal(target.reason) };
 
+  const sourcePhotos = await recipePhotoFiles(db, recipeId);
+  if (sourcePhotos.length > 0) {
+    const bytes = sourcePhotos.reduce((total, photo) => total + photo.bytes, 0);
+    if ((await usedPhotoBytes(db, userId)) + bytes > USER_PHOTO_QUOTA_BYTES) {
+      return { error: COPY_NO_SPACE };
+    }
+    for (let i = 0; i < sourcePhotos.length; i++) {
+      const limited = await rateLimit('upload', userKey(userId));
+      if (!limited.ok) {
+        return {
+          error: `That’s a lot of photos at once. Try again ${retryAfterText(limited.retryAfterSeconds)}.`,
+        };
+      }
+    }
+  }
+
+  // The store only when there is something to copy: a recipe without photos
+  // copies as it always has.
+  let copied: CopiedPhotoFile[] = [];
+  if (sourcePhotos.length > 0) {
+    try {
+      copied = await copyPhotoFiles(getPhotoStorage(), sourcePhotos, userId);
+    } catch (error) {
+      if (!(error instanceof PhotoCopyFailed)) throw error;
+      // A file that won't copy is most often one freed since it was read: a
+      // recipe deleted (or no longer shared) meanwhile answers like a missing one.
+      const now = await getRecipeForUser(db, userId, recipeId);
+      return { error: now && can(now.access.role, 'read') ? COPY_PHOTOS_FAILED : GONE };
+    }
+  }
+
   let copy;
+  let unused: string[];
   try {
-    copy = await db.transaction(async (tx) => {
+    ({ copy, unused } = await db.transaction(async (tx) => {
       // The checks above aren't locks. Re-read the source here, so the copy
       // has what it holds now and a source lost meanwhile copies nothing;
       // re-check the target after the write, so a role taken away before
@@ -153,19 +213,48 @@ export async function copyRecipeAction(
       const source = await getRecipeForUser(tx, userId, recipeId);
       if (!source || !can(source.access.role, 'read')) throw new CopyRefused('source');
       const created = await copyRecipe(tx, source.recipe, targetCookbookId, userId);
-      const still = await authorizeCookbook(tx, userId, targetCookbookId, 'editRecipes');
-      if (!still.ok) throw new CopyRefused(still.reason);
-      return created;
-    });
+      // Only photos still on the source: one taken off since its file was
+      // copied isn't kept (one added since isn't copied).
+      // Recorded in the source's order now, so the copy's cover is its cover.
+      const byId = new Map(copied.map((file) => [file.sourceId, file]));
+      const kept = (await recipePhotoFiles(tx, recipeId)).flatMap((photo) => {
+        const file = byId.get(photo.id);
+        return file ? [file] : [];
+      });
+      const still = new Set(kept.map((file) => file.sourceId));
+      if (kept.length > 0) {
+        // The quota again, now the copy's photos count. The lock queues this
+        // person's copies one behind the other, so two at once can't both
+        // pass; an upload doesn't take it (uploads never have), so one
+        // committing alongside a copy can still go a photo over.
+        await lockPhotoQuota(tx, userId);
+        await addCopiedPhotos(tx, created.id, userId, kept);
+        if ((await usedPhotoBytes(tx, userId)) > USER_PHOTO_QUOTA_BYTES) {
+          throw new CopyRefused('quota');
+        }
+      }
+      const allowed = await authorizeCookbook(tx, userId, targetCookbookId, 'editRecipes');
+      if (!allowed.ok) throw new CopyRefused(allowed.reason);
+      return {
+        copy: created,
+        unused: copied.filter((file) => !still.has(file.sourceId)).map((file) => file.url),
+      };
+    }));
   } catch (error) {
-    if (error instanceof CopyRefused) {
-      return { error: error.reason === 'source' ? GONE : targetRefusal(error.reason) };
+    // Nothing was recorded: no row points at the copied files, so free them.
+    if (copied.length > 0) {
+      await getPhotoStorage()
+        .remove(copied.map((file) => file.url))
+        .catch(() => {});
     }
+    if (error instanceof CopyRefused) return { error: copyRefusal(error.reason) };
     // The target cookbook was deleted between the check and the write (the
-    // only other foreign key, `created_by`, is the signed-in caller).
+    // only other foreign keys, `created_by` and the photos' owner, are the
+    // signed-in caller).
     if (isForeignKeyViolation(error)) return { error: TARGET_GONE };
     throw error;
   }
+  if (unused.length > 0) await getPhotoStorage().remove(unused);
   revalidatePath(`/cookbooks/${targetCookbookId}`);
   revalidatePath('/');
   redirect(`/recipes/${copy.id}` as Route);

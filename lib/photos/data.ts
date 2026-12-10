@@ -1,7 +1,7 @@
 import 'server-only';
 import { and, asc, eq, inArray, isNull, lt, notInArray, or, sum, type SQL } from 'drizzle-orm';
 import type { Db } from '@/db/client';
-import { cookbooks, cookLogs, photos, recipes, type Photo } from '@/db/schema';
+import { cookbooks, cookLogs, photos, recipes, users, type Photo } from '@/db/schema';
 import { MAX_LOG_PHOTOS } from '@/lib/cookLog/input';
 
 /** A cover and up to ten more. */
@@ -47,6 +47,60 @@ export async function recipePhotos(db: Db, recipeId: string): Promise<PhotoView[
     .from(photos)
     .where(eq(photos.recipeId, recipeId))
     .orderBy(asc(photos.position));
+}
+
+/** A photo's stored file and what a copy of it needs to record. */
+export interface PhotoFile {
+  id: string;
+  url: string;
+  width: number;
+  height: number;
+  bytes: number;
+}
+
+/** The recipe's own photos (not its log entries'), in order, with their files. */
+export async function recipePhotoFiles(db: Db, recipeId: string): Promise<PhotoFile[]> {
+  return db
+    .select({ ...VIEW, bytes: photos.bytes })
+    .from(photos)
+    .where(eq(photos.recipeId, recipeId))
+    .orderBy(asc(photos.position));
+}
+
+/**
+ * Inside a transaction that adds photos and then re-checks the quota: locks
+ * the person's row, so a second such transaction waits and then counts this
+ * one's photos (a plain re-check can't see another's uncommitted rows).
+ */
+export async function lockPhotoQuota(tx: Db, userId: string): Promise<void> {
+  await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');
+}
+
+/**
+ * Inside a recipe copy's transaction: records files already copied into the
+ * store as `ownerId`'s photos on the new recipe, in this order (the first is
+ * the cover). Each row has its own file, so deleting either recipe frees only
+ * its own.
+ */
+export async function addCopiedPhotos(
+  tx: Db,
+  recipeId: string,
+  ownerId: string,
+  files: { storageKey: string; url: string; width: number; height: number; bytes: number }[]
+): Promise<void> {
+  if (files.length === 0) return;
+  await tx.insert(photos).values(
+    files.map(({ storageKey, url, width, height, bytes }, position) => ({
+      ownerId,
+      recipeId,
+      position,
+      storageKey,
+      url,
+      width,
+      height,
+      bytes,
+    }))
+  );
 }
 
 /** Each recipe's cover photo (position 0), for cards. */

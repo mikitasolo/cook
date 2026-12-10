@@ -1,5 +1,5 @@
 import 'server-only';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { isDeployed } from '@/lib/env';
 
@@ -14,6 +14,12 @@ import { isDeployed } from '@/lib/env';
  */
 export interface PhotoStorage {
   put(key: string, body: Buffer, contentType: string): Promise<{ url: string }>;
+  /**
+   * A new, independent file at `key` with the bytes of the stored file at
+   * `fromUrl` (a URL this store answered), copied inside the store: nothing is
+   * downloaded or re-encoded. Throws when the source file is gone.
+   */
+  copy(fromUrl: string, key: string): Promise<{ url: string }>;
   /** Best-effort: a file that won't delete is an orphan, never an error for the person. */
   remove(urls: string[]): Promise<void>;
 }
@@ -36,12 +42,27 @@ const blobStorage: PhotoStorage = {
     const blob = await put(key, body, { access: 'public', contentType, addRandomSuffix: false });
     return { url: blob.url };
   },
+  async copy(fromUrl, key) {
+    const { copy } = await import('@vercel/blob');
+    const blob = await copy(fromUrl, key, {
+      access: 'public',
+      contentType: 'image/webp',
+      addRandomSuffix: false,
+    });
+    return { url: blob.url };
+  },
   async remove(urls) {
     if (urls.length === 0) return;
     const { del } = await import('@vercel/blob');
     await del(urls).catch(() => console.error(`Could not delete ${urls.length} photo file(s)`));
   },
 };
+
+/** A local photo URL's key, only when it is a well-formed photo key (no path tricks). */
+function localKey(url: string): string | null {
+  const key = url.startsWith(LOCAL_UPLOADS_ROUTE) ? url.slice(LOCAL_UPLOADS_ROUTE.length) : '';
+  return PHOTO_KEY.test(key) ? key : null;
+}
 
 const localStorage: PhotoStorage = {
   async put(key, body) {
@@ -50,10 +71,18 @@ const localStorage: PhotoStorage = {
     await writeFile(file, body);
     return { url: `${LOCAL_UPLOADS_ROUTE}${key}` };
   },
+  async copy(fromUrl, key) {
+    const from = localKey(fromUrl);
+    if (!from || !PHOTO_KEY.test(key)) throw new Error('Not a stored photo');
+    const file = path.join(LOCAL_UPLOADS_DIR, key);
+    await mkdir(path.dirname(file), { recursive: true });
+    await copyFile(path.join(LOCAL_UPLOADS_DIR, from), file);
+    return { url: `${LOCAL_UPLOADS_ROUTE}${key}` };
+  },
   async remove(urls) {
     for (const url of urls) {
-      const key = url.startsWith(LOCAL_UPLOADS_ROUTE) ? url.slice(LOCAL_UPLOADS_ROUTE.length) : '';
-      if (PHOTO_KEY.test(key)) await rm(path.join(LOCAL_UPLOADS_DIR, key), { force: true });
+      const key = localKey(url);
+      if (key) await rm(path.join(LOCAL_UPLOADS_DIR, key), { force: true });
     }
   },
 };

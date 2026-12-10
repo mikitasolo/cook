@@ -206,7 +206,8 @@ export async function createRecipe(
 /**
  * A new, independent recipe in `targetCookbookId` with `source`'s content:
  * title, description, servings, times, ingredients, steps, notes, source link
- * and tags, its search text rebuilt. Photos and the cook log aren't copied.
+ * and tags, its search text rebuilt. Its photos are copied by the caller
+ * (`copyRecipeAction`, as new files); the cook log isn't copied.
  * The caller has checked `read` on the source and `editRecipes` on the target.
  */
 export async function copyRecipe(
