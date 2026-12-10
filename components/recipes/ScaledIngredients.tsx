@@ -5,6 +5,7 @@ import { useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Select } from '@/components/ui/Select';
+import { plural } from '@/lib/plural';
 import { LIMITS } from '@/lib/recipes/types';
 import { isConvertible, scaleFactor, type UnitSystem } from '@/lib/recipes/scale';
 import type { IngredientLine } from '@/lib/recipes/types';
@@ -149,10 +150,10 @@ export function ScaledIngredients({
           )}
         </div>
       )}
-      {(servings !== baseServings || system !== 'original') && (
+      {(servings != null || system !== 'original') && (
         <p className="mb-3 hidden text-sm text-muted print:block">
           {[
-            servings != null && servings !== baseServings ? `Scaled for ${servings} servings` : '',
+            servings != null ? `Serves ${plural(servings, 'person', 'people')}` : '',
             system === 'metric' ? 'metric units' : system === 'us' ? 'US units' : '',
           ]
             .filter(Boolean)

@@ -113,7 +113,15 @@ export default async function RecipePage({ params }: Props) {
       {facts.length > 0 && (
         <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3 border-y border-line py-4 print:mt-4 print:py-2">
           {facts.map((fact) => (
-            <div key={fact.label}>
+            <div
+              key={fact.label}
+              // The ingredient list prints its own (possibly scaled) servings line.
+              className={
+                fact.label === 'Serves' && recipe.ingredients.length > 0
+                  ? 'print:hidden'
+                  : undefined
+              }
+            >
               <dt className="text-xs font-medium tracking-wide text-muted uppercase">
                 {fact.label}
               </dt>
