@@ -19,10 +19,14 @@ export function parseIngredientBlock(text: string, makeId: () => string): Ingred
 }
 
 const FRACTIONS = '½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞';
-// A quantity: "2", "1.5", "1,5", "1/2", "1 1/2", "1½", "½", "2-3", "2–3", "~200".
+// One number, most specific form first: regex alternation takes the first
+// alternative that matches, so a bare "1" would otherwise win over "1/2" and
+// leave "/2 tsp" for the unit. Covers the forms `parseQuantity` (scale.ts) reads; a quantity it can't read
+// ("1-1/2") is still kept as typed, just not scaled.
+const NUMBER = String.raw`\d+\s+\d+/\d+|\d+/\d+|\d+(?:[.,]\d+)?\s*[${FRACTIONS}]|\d+(?:[.,]\d+)?|[${FRACTIONS}]`;
+// A quantity: "2", "1.5", "1,5", "1/2", "1 1/2", "1½", "½", "2-3", "2–3", "2 to 3", "~200".
 const QUANTITY = new RegExp(
-  String.raw`^~?\s*(?:\d+(?:[.,]\d+)?(?:\s+\d+/\d+|\s*[${FRACTIONS}])?|\d+/\d+|[${FRACTIONS}])` +
-    String.raw`(?:\s*[-–—]\s*(?:\d+(?:[.,]\d+)?|\d+/\d+|[${FRACTIONS}]))?`
+  String.raw`^~?\s*(?:${NUMBER})(?:(?:\s*[-–—]\s*|\s+(?:to|до)\s+)(?:${NUMBER}))?(?![\d/])`
 );
 
 // Units, longest first so "tbsp" wins over "t". Matched as whole words,

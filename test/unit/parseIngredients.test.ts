@@ -32,6 +32,44 @@ describe('parseIngredientLine', () => {
     expect(parseIngredientLine(line)).toEqual(expected);
   });
 
+  // regression: the quantity pattern tried a bare integer before a fraction, so
+  // "1/2 tsp salt" became quantity "1" and unit "/2 tsp" (COOK-29).
+  it.each([
+    ['1/2 tsp salt', { quantity: '1/2', unit: 'tsp', name: 'salt', note: null }],
+    ['3/4 cup sugar', { quantity: '3/4', unit: 'cup', name: 'sugar', note: null }],
+    ['2 1/2 cups flour', { quantity: '2 1/2', unit: 'cups', name: 'flour', note: null }],
+    ['1 ½ cups milk', { quantity: '1 ½', unit: 'cups', name: 'milk', note: null }],
+    ['¾ cup water', { quantity: '¾', unit: 'cup', name: 'water', note: null }],
+    ['1/2-1 tsp chili', { quantity: '1/2-1', unit: 'tsp', name: 'chili', note: null }],
+    ['1-1,5 л воды', { quantity: '1-1,5', unit: 'л', name: 'воды', note: null }],
+    ['2 to 3 cloves garlic', { quantity: '2 to 3', unit: 'cloves', name: 'garlic', note: null }],
+    [
+      '2 до 3 зубчиков чеснока',
+      { quantity: '2 до 3', unit: 'зубчиков', name: 'чеснока', note: null },
+    ],
+    ['~200 g flour', { quantity: '~200', unit: 'g', name: 'flour', note: null }],
+    ['½-1 tsp chili', { quantity: '½-1', unit: 'tsp', name: 'chili', note: null }],
+    ['1½–2 cups milk', { quantity: '1½–2', unit: 'cups', name: 'milk', note: null }],
+    ['1/2/3 cups x', { quantity: null, unit: null, name: '1/2/3 cups x', note: null }],
+    ['0,5 л молока', { quantity: '0,5', unit: 'л', name: 'молока', note: null }],
+  ])('reads fractions and ranges: %s', (line, expected) => {
+    expect(parseIngredientLine(line)).toEqual(expected);
+  });
+
+  it.each([
+    '1/2 tsp salt',
+    '1 1/2 cups of milk',
+    '1/0 g x',
+    '1/2',
+    '2 1/2',
+    '1-1/2 cups tea',
+    '1/2/3 cups x',
+  ])('never loses text: %s', (line) => {
+    const p = parseIngredientLine(line);
+    const joined = [p.quantity, p.unit, p.name, p.note].filter(Boolean).join(' ');
+    expect(joined.replace(/[\s,()]|\bof\b/g, '')).toBe(line.replace(/[\s,()]|\bof\b/g, ''));
+  });
+
   it('does not read "g" out of a word', () => {
     expect(parseIngredientLine('2 garlic cloves').unit).toBeNull();
   });
