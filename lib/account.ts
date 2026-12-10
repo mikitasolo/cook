@@ -7,10 +7,12 @@ import {
   cookbooks,
   cookLogs,
   photos,
+  recipeMarks,
   recipes,
   users,
   verificationTokens,
   type Recipe,
+  type RecipeMarkKind,
 } from '@/db/schema';
 import { getCookbookAccess } from '@/lib/access';
 import { deleteUnattachedPhotosOf, lockPhotoUrlsOfCookbook } from '@/lib/photos/data';
@@ -95,6 +97,8 @@ export interface AccountExport {
     cookbook: string | null;
     recipe: string | null;
   })[];
+  /** Your own favorites and "want to cook" marks, on recipes in cookbooks you can still open. */
+  marks: { recipeId: string; recipe: string; cookbook: string; kind: RecipeMarkKind }[];
 }
 
 const iso = (date: Date) => date.toISOString();
@@ -210,11 +214,25 @@ export async function exportAccountData(
     .where(and(eq(cookLogs.userId, userId), ne(cookbooks.ownerId, userId)))
     .orderBy(asc(cookLogs.cookedOn), asc(cookLogs.createdAt));
 
+  // Only their own marks (they're private to each person).
+  const ownMarks = await db
+    .select({
+      recipeId: recipes.id,
+      recipe: recipes.title,
+      cookbookId: recipes.cookbookId,
+      kind: recipeMarks.kind,
+    })
+    .from(recipeMarks)
+    .innerJoin(recipes, eq(recipes.id, recipeMarks.recipeId))
+    .where(eq(recipeMarks.userId, userId))
+    .orderBy(asc(recipes.title), asc(recipeMarks.kind));
+
   // A cookbook they've left is named only while they can still open it.
   const openable = new Map<string, string>();
   const elsewhereCookbookIds = new Set([
     ...elsewhereRecipes.map(({ recipe }) => recipe.cookbookId),
     ...elsewhereLogs.map((log) => log.cookbookId),
+    ...ownMarks.map((mark) => mark.cookbookId),
   ]);
   await Promise.all(
     [...elsewhereCookbookIds].map(async (cookbookId) => {
@@ -278,6 +296,14 @@ export async function exportAccountData(
         ...logEntry(log),
       };
     }),
+    marks: ownMarks
+      .filter((mark) => openable.has(mark.cookbookId))
+      .map((mark) => ({
+        recipeId: mark.recipeId,
+        recipe: mark.recipe,
+        cookbook: openable.get(mark.cookbookId)!,
+        kind: mark.kind,
+      })),
   };
 }
 
