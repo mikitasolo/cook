@@ -1,10 +1,14 @@
 import { BookOpen } from 'lucide-react';
+import type { Route } from 'next';
+import Link from 'next/link';
 import { CookbookCard } from '@/components/cookbooks/CookbookCard';
 import { NewCookbookButton } from '@/components/cookbooks/NewCookbookButton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { getDb } from '@/db/client';
 import { listCookbooks, type CookbookSummary } from '@/lib/cookbooks';
 import { getT } from '@/lib/i18n/server';
+import type { SearchHit } from '@/lib/recipes/data';
+import { markedRecipes } from '@/lib/recipes/marks';
 import { requireUser } from '@/lib/session';
 
 function Shelf({
@@ -37,10 +41,63 @@ function Shelf({
   );
 }
 
+/** How many "want to cook" recipes the home page shows before "See all". */
+const WANT_SHELF_CAP = 6;
+
+/** The viewer's own "want to cook" recipes, newest mark first, capped. */
+function WantShelf({
+  recipes,
+  title,
+  seeAll,
+}: {
+  recipes: SearchHit[];
+  title: string;
+  seeAll: string;
+}) {
+  const more = recipes.length > WANT_SHELF_CAP;
+  return (
+    <section aria-labelledby="shelf-want">
+      <div className="mb-4 flex items-center justify-between gap-4">
+        <h2 id="shelf-want" className="text-xl">
+          {title}
+        </h2>
+        {more && (
+          <Link
+            href={'/search?mark=want' as Route}
+            className="text-sm font-medium text-accent underline-offset-4 hover:underline"
+          >
+            {seeAll}
+          </Link>
+        )}
+      </div>
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {recipes.slice(0, WANT_SHELF_CAP).map((recipe) => (
+          <li
+            key={recipe.id}
+            className="relative rounded-xl border border-line bg-surface px-4 py-3.5 hover:bg-surface-2"
+          >
+            <Link
+              href={`/recipes/${recipe.id}` as Route}
+              className="font-serif text-lg font-semibold outline-hidden after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-ring"
+            >
+              {recipe.title}
+            </Link>
+            <p className="mt-0.5 text-sm text-muted">{recipe.cookbookName}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default async function HomePage() {
   const user = await requireUser('/');
   const t = await getT();
-  const { owned, shared } = await listCookbooks(await getDb(), user.id);
+  const db = await getDb();
+  const [{ owned, shared }, want] = await Promise.all([
+    listCookbooks(db, user.id),
+    markedRecipes(db, user.id, 'want', WANT_SHELF_CAP + 1),
+  ]);
   const firstName = user.name.split(' ')[0];
 
   return (
@@ -49,6 +106,9 @@ export default async function HomePage() {
       <p className="mt-2 text-lg text-muted">{t('home.prompt')}</p>
 
       <div className="mt-10 space-y-12">
+        {want.length > 0 && (
+          <WantShelf recipes={want} title={t('home.wantToCook')} seeAll={t('home.seeAll')} />
+        )}
         {owned.length > 0 ? (
           <Shelf
             id="shelf-own"

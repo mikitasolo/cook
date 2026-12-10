@@ -76,6 +76,14 @@ describe('TagChips', () => {
     const { container } = render(<TagChips cookbookId="c1" tags={[]} label="Tags" />);
     expect(container).toBeEmptyDOMElement();
   });
+
+  it('keeps the viewer’s mark filter when picking a tag', () => {
+    render(<TagChips cookbookId="c1" tags={['soup']} mark="favorite" label="Filter by tag" />);
+    expect(screen.getByRole('link', { name: 'soup' })).toHaveAttribute(
+      'href',
+      '/cookbooks/c1?tag=soup&mark=favorite'
+    );
+  });
 });
 
 describe('SortSelect', () => {

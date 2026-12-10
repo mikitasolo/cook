@@ -64,6 +64,13 @@
       "when": 1796863803162,
       "tag": "0008_cook_log_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796881309353,
+      "tag": "0009_recipe_marks",
+      "breakpoints": true
     }
   ]
 }

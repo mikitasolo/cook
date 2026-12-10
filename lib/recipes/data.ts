@@ -5,6 +5,7 @@ import { cookbooks, recipes, type Recipe } from '@/db/schema';
 import { canReadCookbookSql, getCookbookAccess, type CookbookAccess } from '@/lib/access';
 import { cookStats, NO_STATS, type CookStats } from '@/lib/cookLog/data';
 import { coverPhotos, type PhotoView } from '@/lib/photos/data';
+import { markedRecipeIdsSql, type RecipeMarkKind } from './marks';
 import { buildSearchText, normalizeTag, searchWords } from './search';
 import type { RecipeData } from './types';
 
@@ -29,14 +30,25 @@ export function parseSort(value: unknown): RecipeSort {
   return RECIPE_SORTS.includes(value as RecipeSort) ? (value as RecipeSort) : 'recent';
 }
 
+/** Only the recipes this person marked this way (their own marks, never anyone else's). */
+export interface MarkFilter {
+  userId: string;
+  kind: RecipeMarkKind;
+}
+
 /**
- * A cookbook's recipes, optionally only those tagged `tag`, sorted. The caller
- * has already checked `read` access.
+ * A cookbook's recipes, optionally only those tagged `tag` and only those the
+ * caller marked `mark.kind`, sorted. The caller has already checked `read`
+ * access; the mark filter re-checks it in the same query.
  */
 export async function listRecipes(
   db: Db,
   cookbookId: string,
-  { tag, sort = 'recent' }: { tag?: string | null; sort?: RecipeSort } = {}
+  {
+    tag,
+    sort = 'recent',
+    mark,
+  }: { tag?: string | null; sort?: RecipeSort; mark?: MarkFilter | null } = {}
 ): Promise<RecipeSummary[]> {
   const wanted = tag ? normalizeTag(tag) : '';
   const rows = await db
@@ -52,9 +64,11 @@ export async function listRecipes(
     })
     .from(recipes)
     .where(
-      wanted
-        ? and(eq(recipes.cookbookId, cookbookId), arrayContains(recipes.tags, [wanted]))
-        : eq(recipes.cookbookId, cookbookId)
+      and(
+        eq(recipes.cookbookId, cookbookId),
+        wanted ? arrayContains(recipes.tags, [wanted]) : undefined,
+        mark ? inArray(recipes.id, markedRecipeIdsSql(db, mark.userId, mark.kind)) : undefined
+      )
     );
   const ids = rows.map((row) => row.id);
   const [stats, covers] = await Promise.all([cookStats(db, ids), coverPhotos(db, ids)]);
@@ -115,13 +129,14 @@ export interface SearchHit {
 
 /**
  * Recipes in every cookbook `userId` can open whose search text contains every
- * word of `query`; title matches first. Never anything outside their cookbooks.
+ * word of `query`, optionally only those they marked `mark`; title matches
+ * first. Never anything outside their cookbooks.
  */
 export async function searchRecipes(
   db: Db,
   userId: string,
   query: string,
-  limit = 50
+  { limit = 50, mark }: { limit?: number; mark?: RecipeMarkKind | null } = {}
 ): Promise<SearchHit[]> {
   const words = searchWords(query);
   if (words.length === 0) return [];
@@ -138,7 +153,13 @@ export async function searchRecipes(
     })
     .from(recipes)
     .innerJoin(cookbooks, eq(cookbooks.id, recipes.cookbookId))
-    .where(and(canOpen, ...words.map((w) => ilike(recipes.searchText, `%${w}%`))))
+    .where(
+      and(
+        canOpen,
+        ...words.map((w) => ilike(recipes.searchText, `%${w}%`)),
+        mark ? inArray(recipes.id, markedRecipeIdsSql(db, userId, mark)) : undefined
+      )
+    )
     .orderBy(titleFirst, asc(recipes.title))
     .limit(limit);
 }
