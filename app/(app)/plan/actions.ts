@@ -34,25 +34,32 @@ async function gone(): Promise<PlanResult> {
 }
 
 /**
- * Puts a recipe the caller can open on a day of their own plan. Anyone who can
- * open the cookbook may plan its recipes, viewers included; nobody else sees
- * the plan.
+ * Puts a recipe the caller can open on a day of their plan: private to them,
+ * or `shared` with everyone who can open the recipe's cookbook. Anyone who can
+ * open the cookbook may plan its recipes and share them, viewers included.
  */
-export async function addToPlanAction(recipeId: string, day: string): Promise<PlanResult> {
+export async function addToPlanAction(
+  recipeId: string,
+  day: string,
+  shared: boolean = false
+): Promise<PlanResult> {
   const userId = await signedInUserId();
-  if (typeof recipeId !== 'string') return gone();
+  if (typeof recipeId !== 'string' || typeof shared !== 'boolean') return gone();
   if (!isPlanDay(day)) return { ok: false, error: (await getT())('plan.error.day') };
   const db = await getDb();
   const found = await getRecipeForUser(db, userId, recipeId);
   if (!found || !can(found.access.role, 'read')) return gone();
   // The insert re-checks access itself, so a cookbook lost since the check
   // above gets no entry.
-  if (!(await addToPlan(db, userId, recipeId, day))) return gone();
+  if (!(await addToPlan(db, userId, recipeId, day, shared))) return gone();
   revalidatePath('/plan');
   return { ok: true };
 }
 
-/** Takes one of the caller's own entries off their plan. */
+/**
+ * Takes an entry off the plan: one the caller added, or, for the cookbook's
+ * owner, any entry shared with it. Anything else answers like a missing entry.
+ */
 export async function removeFromPlanAction(entryId: string): Promise<PlanResult> {
   const userId = await signedInUserId();
   if (typeof entryId !== 'string') return gone();
@@ -63,9 +70,10 @@ export async function removeFromPlanAction(entryId: string): Promise<PlanResult>
 }
 
 /**
- * "Cooked": turns one of the caller's planned days into a cook log entry on
- * that day, with no rating or notes (they can add those on the recipe). Only
- * once per entry: a second tap changes nothing. A day still in the future
+ * "Cooked": turns a planned day the caller can see (their own, or one shared
+ * with a cookbook they can open) into a cook log entry on that day in the
+ * caller's name, with no rating or notes (they can add those on the recipe).
+ * Only once per entry, whoever taps it: a second tap changes nothing. A day still in the future
  * can't be logged, as in the cook log itself.
  */
 export async function cookFromPlanAction(entryId: string): Promise<PlanResult> {

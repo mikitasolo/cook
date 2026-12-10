@@ -23,6 +23,9 @@ test('plan a recipe for today, log it from the plan, and shop for the week', asy
   await page.getByRole('button', { name: 'Add to plan' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add to your meal plan' });
   await expectNoSeriousViolations(page);
+  // Shared with the cookbook rather than just for me (the default).
+  await expect(dialog.getByRole('radio', { name: 'Just me' })).toBeChecked();
+  await dialog.getByRole('radio', { name: 'Everyone in My cookbook' }).check();
   await dialog.getByRole('button', { name: 'Add to plan' }).click();
   await expect(page.getByText('Added to your plan')).toBeVisible();
 
@@ -30,6 +33,10 @@ test('plan a recipe for today, log it from the plan, and shop for the week', asy
   await expect(page.getByRole('heading', { level: 1, name: 'Meal plan' })).toBeVisible();
   const today = page.locator('li[aria-current="date"]');
   await expect(today.getByRole('link', { name: 'Borscht' })).toBeVisible();
+  await expect(today.getByText('Shared in My cookbook · planned by you')).toBeVisible();
+  await expect(
+    page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'My cookbook' })
+  ).toBeVisible();
   await expectNoSeriousViolations(page);
 
   await page.getByRole('button', { name: /Add this week’s ingredients/ }).click();

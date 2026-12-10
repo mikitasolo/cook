@@ -374,3 +374,258 @@ describe('planEntries', () => {
     expect(await entryRows()).toEqual([]);
   });
 });
+
+describe('shared plan', () => {
+  const ROLES = ['owner', 'editor', 'viewer'] as const;
+  const NAMES = { owner: 'Olga Owner', editor: 'Eddie Editor', viewer: 'Vera Viewer' };
+
+  it.each(ROLES)(
+    "lets the %s share a meal with the recipe's cookbook, seen by every member",
+    async (role) => {
+      const family = await seedFamily();
+      const recipeId = await seedRecipe(family.cookbookId, family.owner);
+      signedInAs(family[role]);
+      expect(await addToPlanAction(recipeId, MONDAY, true)).toEqual(OK);
+
+      const [row] = await entryRows();
+      expect(row).toMatchObject({ userId: family[role], cookbookId: family.cookbookId });
+      for (const other of ROLES) {
+        const [seen] = await planEntries(testDb(), family[other], MONDAY, SUNDAY);
+        expect(seen).toMatchObject({
+          title: 'Borscht',
+          cookbookId: family.cookbookId,
+          cookbookName: 'Family',
+          shared: true,
+          mine: other === role,
+          plannedBy: other === role ? null : NAMES[role],
+          canRemove: other === role || other === 'owner',
+        });
+        // Display names only: no email anywhere in what the plan shows.
+        expect(JSON.stringify(seen)).not.toContain('@');
+      }
+      expect(await planEntries(testDb(), family.stranger, MONDAY, SUNDAY)).toEqual([]);
+    }
+  );
+
+  it('keeps a private meal to its planner, and the default is private', async () => {
+    const { owner, editor, viewer, cookbookId } = await seedFamily();
+    const recipeId = await seedRecipe(cookbookId, owner);
+    signedInAs(viewer);
+    expect(await addToPlanAction(recipeId, MONDAY)).toEqual(OK);
+    expect(await addToPlanAction(recipeId, SUNDAY, false)).toEqual(OK);
+    expect((await entryRows()).map((r) => r.cookbookId)).toEqual([null, null]);
+    for (const other of [owner, editor]) {
+      expect(await planEntries(testDb(), other, MONDAY, SUNDAY)).toEqual([]);
+    }
+  });
+
+  it('answers a stranger or a missing recipe the same, sharing or not', async () => {
+    const { owner, stranger, cookbookId } = await seedFamily();
+    const recipeId = await seedRecipe(cookbookId, owner);
+    signedInAs(stranger);
+    expect(await addToPlanAction(recipeId, MONDAY, true)).toEqual(GONE);
+    signedInAs(owner);
+    expect(await addToPlanAction('missing-recipe', MONDAY, true)).toEqual(GONE);
+    expect(await addToPlanAction(recipeId, MONDAY, 'yes' as unknown as boolean)).toEqual(GONE);
+    expect(await entryRows()).toEqual([]);
+  });
+
+  it('only ever shares with the recipe’s own cookbook', async () => {
+    const { owner, cookbookId } = await seedFamily();
+    await seedCookbook(owner, 'Other');
+    const recipeId = await seedRecipe(cookbookId, owner);
+    await addToPlan(testDb(), owner, recipeId, MONDAY, true);
+    expect((await entryRows())[0].cookbookId).toBe(cookbookId);
+  });
+
+  // regression: re-adding with "Just me" (the default on a new device) used to
+  // make a shared entry private, hiding it from everyone, even once cooked.
+  it('keeps one entry when planned again: sharing widens it, "Just me" never narrows it', async () => {
+    const { owner, viewer, cookbookId } = await seedFamily();
+    const recipeId = await seedRecipe(cookbookId, owner);
+    const first = await addToPlan(testDb(), viewer, recipeId, MONDAY);
+    expect(await addToPlan(testDb(), viewer, recipeId, MONDAY, true)).toBe(first);
+    expect(await planEntries(testDb(), owner, MONDAY, SUNDAY)).toHaveLength(1);
+    expect(await addToPlan(testDb(), viewer, recipeId, MONDAY, false)).toBe(first);
+    expect(await planEntries(testDb(), owner, MONDAY, SUNDAY)).toHaveLength(1);
+    expect(await entryRows()).toHaveLength(1);
+    expect((await entryRows())[0].cookbookId).toBe(cookbookId);
+  });
+
+  it("never shows one cookbook's shared meals to someone who can only open another", async () => {
+    const { owner, cookbookId } = await seedFamily();
+    const outsider = await seedUser('Other Owner');
+    await seedCookbook(outsider, 'Theirs');
+    const recipeId = await seedRecipe(cookbookId, owner);
+    await addToPlan(testDb(), owner, recipeId, MONDAY, true);
+    expect(await planEntries(testDb(), outsider, MONDAY, SUNDAY)).toEqual([]);
+  });
+
+  describe('removing', () => {
+    it.each(ROLES)('lets the %s remove a shared meal they added', async (role) => {
+      const family = await seedFamily();
+      const recipeId = await seedRecipe(family.cookbookId, family.owner);
+      const entryId = (await addToPlan(testDb(), family[role], recipeId, MONDAY, true))!;
+      signedInAs(family[role]);
+      expect(await removeFromPlanAction(entryId)).toEqual(OK);
+      expect(await entryRows()).toEqual([]);
+    });
+
+    it.each(['editor', 'viewer'] as const)(
+      "lets the owner remove the %s's shared meal",
+      async (role) => {
+        const family = await seedFamily();
+        const recipeId = await seedRecipe(family.cookbookId, family.owner);
+        const entryId = (await addToPlan(testDb(), family[role], recipeId, MONDAY, true))!;
+        signedInAs(family.owner);
+        expect(await removeFromPlanAction(entryId)).toEqual(OK);
+        expect(await entryRows()).toEqual([]);
+      }
+    );
+
+    it("never lets a member or a stranger remove someone else's shared meal", async () => {
+      const { owner, editor, viewer, stranger, cookbookId } = await seedFamily();
+      const recipeId = await seedRecipe(cookbookId, owner);
+      const ownersEntry = (await addToPlan(testDb(), owner, recipeId, MONDAY, true))!;
+      const viewersEntry = (await addToPlan(testDb(), viewer, recipeId, SUNDAY, true))!;
+      for (const [someone, entryId] of [
+        [editor, ownersEntry],
+        [viewer, ownersEntry],
+        [editor, viewersEntry],
+        [stranger, ownersEntry],
+        [stranger, viewersEntry],
+      ] as const) {
+        signedInAs(someone);
+        expect(await removeFromPlanAction(entryId)).toEqual(GONE);
+      }
+      expect(await entryRows()).toHaveLength(2);
+    });
+
+    it("never lets the owner remove a member's private meal", async () => {
+      const { owner, editor, cookbookId } = await seedFamily();
+      const recipeId = await seedRecipe(cookbookId, owner);
+      const entryId = (await addToPlan(testDb(), editor, recipeId, MONDAY))!;
+      signedInAs(owner);
+      expect(await removeFromPlanAction(entryId)).toEqual(GONE);
+      expect(await entryRows()).toHaveLength(1);
+    });
+
+    it("never lets one cookbook's owner remove another cookbook's shared meal", async () => {
+      const { owner } = await seedFamily();
+      const other = await seedUser('Other Owner');
+      const theirs = await seedCookbook(other, 'Theirs');
+      await addMember(theirs, owner, 'editor');
+      const recipeId = await seedRecipe(theirs, other);
+      const entryId = (await addToPlan(testDb(), other, recipeId, MONDAY, true))!;
+      signedInAs(owner);
+      expect(await removeFromPlanAction(entryId)).toEqual(GONE);
+      expect(await entryRows()).toHaveLength(1);
+    });
+  });
+
+  describe('cooking', () => {
+    it.each(ROLES)(
+      "lets the %s log someone else's shared meal, in their own name, once",
+      async (role) => {
+        const family = await seedFamily();
+        const recipeId = await seedRecipe(family.cookbookId, family.owner);
+        const planner = role === 'viewer' ? family.editor : family.viewer;
+        const entryId = (await addToPlan(testDb(), planner, recipeId, MONDAY, true))!;
+        signedInAs(family[role]);
+        expect(await cookFromPlanAction(entryId)).toEqual(OK);
+        // Someone else tapping it afterwards logs nothing more.
+        signedInAs(planner);
+        expect(await cookFromPlanAction(entryId)).toEqual({ ok: true, already: true });
+
+        const logs = await logRows();
+        expect(logs).toHaveLength(1);
+        expect(logs[0]).toMatchObject({ recipeId, userId: family[role], cookedOn: MONDAY });
+        const [entry] = await planEntries(testDb(), planner, MONDAY, MONDAY);
+        expect(entry.cooked).toBe(true);
+      }
+    );
+
+    it('answers a stranger exactly like a missing entry', async () => {
+      const { owner, stranger, cookbookId } = await seedFamily();
+      const recipeId = await seedRecipe(cookbookId, owner);
+      const entryId = (await addToPlan(testDb(), owner, recipeId, MONDAY, true))!;
+      signedInAs(stranger);
+      expect(await cookFromPlanAction(entryId)).toEqual(GONE);
+      expect(await logRows()).toEqual([]);
+    });
+
+    // regression: the lock re-read checks access in the same query, so a member
+    // removed between the first check and the log makes no cook log entry from
+    // a shared meal either.
+    it('makes no log from a shared meal when access is lost between the check and the write', async () => {
+      const { owner, viewer, cookbookId } = await seedFamily();
+      const recipeId = await seedRecipe(cookbookId, owner);
+      const entryId = (await addToPlan(testDb(), owner, recipeId, MONDAY, true))!;
+      signedInAs(viewer);
+      const actual = vi.mocked(data.getRecipeForUser).getMockImplementation()!;
+      vi.mocked(data.getRecipeForUser).mockImplementationOnce(async (...args) => {
+        const found = await actual(...args);
+        await removeMember(cookbookId, viewer);
+        return found;
+      });
+      expect(await cookFromPlanAction(entryId)).toEqual(GONE);
+      expect(await logRows()).toEqual([]);
+    });
+
+    // regression: a meal made private between the check and the write is no
+    // longer the caller's to log; the lock re-read checks visibility too.
+    it('makes no log from a meal made private between the check and the write', async () => {
+      const { owner, viewer, cookbookId } = await seedFamily();
+      const recipeId = await seedRecipe(cookbookId, owner);
+      const entryId = (await addToPlan(testDb(), owner, recipeId, MONDAY, true))!;
+      signedInAs(viewer);
+      const actual = vi.mocked(data.getRecipeForUser).getMockImplementation()!;
+      vi.mocked(data.getRecipeForUser).mockImplementationOnce(async (...args) => {
+        const found = await actual(...args);
+        await testDb()
+          .update(mealPlanEntries)
+          .set({ cookbookId: null })
+          .where(eq(mealPlanEntries.id, entryId));
+        return found;
+      });
+      expect(await cookFromPlanAction(entryId)).toEqual(GONE);
+      expect(await logRows()).toEqual([]);
+    });
+  });
+
+  describe('losing access', () => {
+    it("hides the cookbook's shared meals, and they come back on rejoining", async () => {
+      const { owner, viewer, cookbookId } = await seedFamily();
+      const recipeId = await seedRecipe(cookbookId, owner);
+      const entryId = (await addToPlan(testDb(), owner, recipeId, MONDAY, true))!;
+      await removeMember(cookbookId, viewer);
+      expect(await planEntries(testDb(), viewer, MONDAY, SUNDAY)).toEqual([]);
+      signedInAs(viewer);
+      expect(await cookFromPlanAction(entryId)).toEqual(GONE);
+      expect(await logRows()).toEqual([]);
+      await addMember(cookbookId, viewer, 'viewer');
+      expect(await planEntries(testDb(), viewer, MONDAY, SUNDAY)).toHaveLength(1);
+    });
+
+    it('hides your own shared meals from you, and keeps them for the others', async () => {
+      const { owner, viewer, cookbookId } = await seedFamily();
+      const recipeId = await seedRecipe(cookbookId, owner);
+      const entryId = (await addToPlan(testDb(), viewer, recipeId, MONDAY, true))!;
+      await removeMember(cookbookId, viewer);
+      expect(await planEntries(testDb(), viewer, MONDAY, SUNDAY)).toEqual([]);
+      signedInAs(viewer);
+      expect(await removeFromPlanAction(entryId)).toEqual(GONE);
+      const [kept] = await planEntries(testDb(), owner, MONDAY, SUNDAY);
+      expect(kept).toMatchObject({ id: entryId, plannedBy: 'Vera Viewer', canRemove: true });
+    });
+
+    it('deleting the cookbook deletes its shared meals', async () => {
+      const { owner, editor, cookbookId } = await seedFamily();
+      const recipeId = await seedRecipe(cookbookId, owner);
+      await addToPlan(testDb(), editor, recipeId, MONDAY, true);
+      await addToPlan(testDb(), owner, recipeId, MONDAY);
+      await testDb().delete(cookbooks).where(eq(cookbooks.id, cookbookId));
+      expect(await entryRows()).toEqual([]);
+    });
+  });
+});

@@ -100,7 +100,11 @@ export default async function RecipePage({ params }: Props) {
           )}
           <PrintButton />
           {can(access.role, 'log') && <CookLogButton recipeId={recipe.id} />}
-          <AddToPlan recipeId={recipe.id} title={recipe.title} />
+          <AddToPlan
+            recipeId={recipe.id}
+            title={recipe.title}
+            cookbookName={access.cookbook.name}
+          />
           {can(access.role, 'editRecipes') && (
             <RecipeActions recipeId={recipe.id} title={recipe.title} />
           )}

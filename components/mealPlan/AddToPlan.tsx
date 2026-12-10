@@ -14,18 +14,51 @@ import { todayIn } from '@/lib/calendarDate';
 import { useT } from '@/lib/i18n/client';
 import { isPlanDay, PLAN_MAX_DAY, PLAN_MIN_DAY } from '@/lib/mealPlan/week';
 
-/** "Add to plan": puts this recipe on a day of the caller's own meal plan. */
-export function AddToPlan({ recipeId, title }: { recipeId: string; title: string }) {
+/** This device's last "Who sees this" choice. */
+const SHARE_KEY = 'cook:plan-share';
+
+function savedShare(): boolean {
+  try {
+    return localStorage.getItem(SHARE_KEY) === 'cookbook';
+  } catch {
+    return false;
+  }
+}
+
+function saveShare(shared: boolean) {
+  try {
+    localStorage.setItem(SHARE_KEY, shared ? 'cookbook' : 'me');
+  } catch {
+    // Storage full or blocked: the choice still applied to this entry.
+  }
+}
+
+/**
+ * "Add to plan": puts this recipe on a day of the meal plan, for the caller
+ * alone ("Just me", the default) or shared with everyone in the recipe's
+ * cookbook. The last choice is remembered in this browser.
+ */
+export function AddToPlan({
+  recipeId,
+  title,
+  cookbookName,
+}: {
+  recipeId: string;
+  title: string;
+  cookbookName: string;
+}) {
   const t = useT();
   const router = useRouter();
   const { showToast } = useToast();
   const [open, setOpen] = useState(false);
   const [day, setDay] = useState('');
+  const [shared, setShared] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   const show = () => {
     setDay(todayIn());
+    setShared(savedShare());
     setError(null);
     setOpen(true);
   };
@@ -40,11 +73,12 @@ export function AddToPlan({ recipeId, title }: { recipeId: string; title: string
     setPending(true);
     setError(null);
     try {
-      const result = await addToPlanAction(recipeId, day);
+      const result = await addToPlanAction(recipeId, day, shared);
       if (!result.ok) {
         setError(result.error);
         return;
       }
+      saveShare(shared);
       setOpen(false);
       showToast(t('plan.addedToast'), {
         action: {
@@ -84,6 +118,25 @@ export function AddToPlan({ recipeId, title }: { recipeId: string; title: string
               onChange={(event) => setDay(event.target.value)}
             />
           </Field>
+          <fieldset>
+            <legend className="mb-1.5 text-sm font-medium">{t('plan.who')}</legend>
+            <div className="space-y-1">
+              {[false, true].map((option) => (
+                <label key={String(option)} className="flex items-start gap-2.5 py-1 text-sm">
+                  <input
+                    type="radio"
+                    name="plan-share"
+                    className="size-4.5 shrink-0 translate-y-0.5 accent-accent"
+                    checked={shared === option}
+                    onChange={() => setShared(option)}
+                  />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
+                    {option ? t('plan.who.cookbook', { name: cookbookName }) : t('plan.who.me')}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <div className="flex justify-end gap-3">
             <Button variant="ghost" size="md" onClick={() => setOpen(false)} disabled={pending}>
               {t('plan.cancel')}
