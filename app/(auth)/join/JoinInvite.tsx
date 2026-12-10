@@ -7,6 +7,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { Button, buttonClassName } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { useT } from '@/lib/i18n/client';
 import { clearPendingInvite, savePendingInvite, takePendingInvite } from '@/lib/pendingInvite';
 import { roleLabel } from '@/lib/roleLabel';
 import { acceptInviteAction, previewInviteAction, type InvitePreview } from './actions';
@@ -28,6 +29,7 @@ function readToken(): string | null {
 
 /** Rendered only in the browser (see JoinInviteLoader): the fragment exists nowhere else. */
 export default function JoinInvite() {
+  const t = useT();
   const [token] = useState(readToken);
   const [state, setState] = useState<State>(() =>
     token ? { status: 'loading' } : { status: 'invalid' }
@@ -69,15 +71,13 @@ export default function JoinInvite() {
         <span className="mb-4 inline-flex size-12 items-center justify-center rounded-full bg-danger-soft text-danger">
           <Icon icon={BookX} size="lg" />
         </span>
-        <h1 className="text-2xl">This invite link doesn’t work</h1>
-        <p className="mt-2 text-muted">
-          It may have expired or been turned off. Ask whoever sent it for a new one.
-        </p>
+        <h1 className="text-2xl">{t('join.invalid.title')}</h1>
+        <p className="mt-2 text-muted">{t('join.invalid.body')}</p>
         <Link
           href="/"
           className={buttonClassName({ variant: 'secondary', className: 'mt-6 w-full' })}
         >
-          Go to your cookbooks
+          {t('join.goToCookbooks')}
         </Link>
       </div>
     );
@@ -86,7 +86,7 @@ export default function JoinInvite() {
   if (state.status === 'busy') {
     return (
       <div>
-        <h1 className="text-2xl">Too many invite links at once</h1>
+        <h1 className="text-2xl">{t('join.busy.title')}</h1>
         <p role="alert" className="mt-2 text-muted">
           {state.message}
         </p>
@@ -94,7 +94,7 @@ export default function JoinInvite() {
           href="/"
           className={buttonClassName({ variant: 'secondary', className: 'mt-6 w-full' })}
         >
-          Go to your cookbooks
+          {t('join.goToCookbooks')}
         </Link>
       </div>
     );
@@ -106,16 +106,13 @@ export default function JoinInvite() {
         <span className="mb-4 inline-flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent">
           <Icon icon={Users} size="lg" />
         </span>
-        <h1 className="text-2xl">You’re invited to a cookbook</h1>
-        <p className="mt-2 text-muted">
-          Sign in with your email (or make an account the same way) and you’ll come back here to
-          join.
-        </p>
+        <h1 className="text-2xl">{t('join.invited.title')}</h1>
+        <p className="mt-2 text-muted">{t('join.signInLead')}</p>
         <Link
           href={'/sign-in?next=%2Fjoin' as Route}
           className={buttonClassName({ className: 'mt-6 w-full' })}
         >
-          Sign in to join
+          {t('join.signInButton')}
         </Link>
       </div>
     );
@@ -124,12 +121,12 @@ export default function JoinInvite() {
   if (state.status === 'already-in') {
     return (
       <div>
-        <h1 className="text-2xl">You’re already in “{state.cookbookName}”</h1>
+        <h1 className="text-2xl">{t('join.alreadyIn', { name: state.cookbookName })}</h1>
         <Link
           href={`/cookbooks/${state.cookbookId}` as Route}
           className={buttonClassName({ className: 'mt-6 w-full' })}
         >
-          Open the cookbook
+          {t('join.open')}
         </Link>
       </div>
     );
@@ -140,14 +137,16 @@ export default function JoinInvite() {
       <span className="mb-4 inline-flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent">
         <Icon icon={Users} size="lg" />
       </span>
-      <h1 className="text-2xl">Join “{state.cookbookName}”</h1>
+      <h1 className="text-2xl">{t('join.title', { name: state.cookbookName })}</h1>
       <p className="mt-2 text-muted">
-        {state.inviterName ? `${state.inviterName} invited you.` : 'You’ve been invited.'}{' '}
-        {state.role === 'editor'
-          ? 'You’ll be able to add and edit recipes, and log when you cook them.'
-          : 'You’ll be able to read the recipes and log when you cook them.'}
+        {state.inviterName
+          ? t('join.invitedBy', { name: state.inviterName })
+          : t('join.invitedAnon')}{' '}
+        {state.role === 'editor' ? t('join.canEdit') : t('join.canView')}
       </p>
-      <p className="mt-3 text-sm text-muted">Access: {roleLabel(state.role)}</p>
+      <p className="mt-3 text-sm text-muted">
+        {t('join.access', { role: roleLabel(state.role, t) })}
+      </p>
       {error && (
         <p
           role="alert"
@@ -172,7 +171,7 @@ export default function JoinInvite() {
           })
         }
       >
-        {joining ? 'Joining…' : 'Join cookbook'}
+        {joining ? t('join.joining') : t('join.join')}
       </Button>
     </div>
   );

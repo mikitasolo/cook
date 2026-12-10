@@ -6,10 +6,11 @@ import type { CookbookRole } from '@/lib/access';
 import { formatCalendarDate } from '@/lib/calendarDate';
 import { canChangeLog, type CookLogEntry, type CookStats } from '@/lib/cookLog/data';
 import { initials } from '@/lib/initials';
-import { plural } from '@/lib/plural';
 import { CookLogEntryActions } from './CookLogEntryActions';
+import { tEn, type Translate } from '@/lib/i18n/translate';
 
 interface Props {
+  t?: Translate;
   entries: CookLogEntry[];
   stats: CookStats;
   role: CookbookRole;
@@ -18,19 +19,21 @@ interface Props {
 }
 
 /** A recipe's history: every time it was made, by whom, and how it went. */
-export function CookLogSection({ entries, stats, role, viewerId, currentYear }: Props) {
+export function CookLogSection({ entries, stats, role, viewerId, currentYear, t = tEn }: Props) {
   return (
     <section aria-labelledby="cook-log" className="mt-14 border-t border-line pt-10">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
         <h2 id="cook-log" className="text-2xl">
-          Cook log
+          {t('cooklog.heading')}
         </h2>
         {stats.timesCooked > 0 && (
           <p className="flex flex-wrap items-center gap-x-3 text-muted">
             <span>
-              Cooked {stats.timesCooked === 1 ? 'once' : `${stats.timesCooked} times`}
+              {t('cooklog.times', { count: stats.timesCooked })}
               {stats.lastCookedOn &&
-                ` · last on ${formatCalendarDate(stats.lastCookedOn, currentYear)}`}
+                ` · ${t('cooklog.lastOn', {
+                  date: formatCalendarDate(stats.lastCookedOn, currentYear, t.locale),
+                })}`}
             </span>
             {stats.averageRating != null && (
               <RatingBadge rating={stats.averageRating} count={stats.ratingCount} />
@@ -42,7 +45,7 @@ export function CookLogSection({ entries, stats, role, viewerId, currentYear }: 
       {entries.length === 0 ? (
         <p className="mt-4 flex items-center gap-2 text-muted">
           <Icon icon={NotebookPen} size="md" />
-          Nobody has logged this one yet. Made it? Tap “I cooked this”.
+          {t('cooklog.empty')}
         </p>
       ) : (
         <ol className="mt-6 max-w-3xl divide-y divide-line">
@@ -50,7 +53,7 @@ export function CookLogSection({ entries, stats, role, viewerId, currentYear }: 
             const actor = { userId: entry.mine ? viewerId : '' };
             const canEdit = canChangeLog(actor, viewerId, role, 'edit');
             const canDelete = canChangeLog(actor, viewerId, role, 'delete');
-            const name = entry.cookName ?? 'Someone';
+            const name = entry.cookName ?? t('common.someone');
             return (
               <li key={entry.id} className="flex gap-4 py-4 first:pt-0">
                 <span
@@ -61,9 +64,11 @@ export function CookLogSection({ entries, stats, role, viewerId, currentYear }: 
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="font-medium">{entry.mine ? `${name} (you)` : name}</span>
+                    <span className="font-medium">
+                      {entry.mine ? t('cooklog.you', { name }) : name}
+                    </span>
                     <span className="text-sm text-muted">
-                      {formatCalendarDate(entry.cookedOn, currentYear)}
+                      {formatCalendarDate(entry.cookedOn, currentYear, t.locale)}
                     </span>
                     {entry.rating != null && <Stars value={entry.rating} />}
                   </p>
@@ -71,7 +76,7 @@ export function CookLogSection({ entries, stats, role, viewerId, currentYear }: 
                     <p className="mt-1 whitespace-pre-line text-muted">{entry.notes}</p>
                   )}
                   {entry.photos.length > 0 && (
-                    <ul className="mt-3 flex gap-2" aria-label="Photos">
+                    <ul className="mt-3 flex gap-2" aria-label={t('photos.title')}>
                       {entry.photos.map((photo, index) => (
                         <li key={photo.id}>
                           <a
@@ -82,7 +87,10 @@ export function CookLogSection({ entries, stats, role, viewerId, currentYear }: 
                           >
                             <Image
                               src={photo.url}
-                              alt={`Photo ${index + 1} of ${entry.photos.length}, full size`}
+                              alt={t('cooklog.photoFull', {
+                                n: index + 1,
+                                total: entry.photos.length,
+                              })}
                               fill
                               sizes="96px"
                               className="object-cover"

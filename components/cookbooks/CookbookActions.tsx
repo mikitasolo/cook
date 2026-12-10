@@ -15,23 +15,30 @@ import { Input } from '@/components/ui/Input';
 import { Menu } from '@/components/ui/Menu';
 import { useToast } from '@/components/ui/Toast';
 import { COOKBOOK_NAME_MAX, confirmsName } from '@/lib/cookbookName';
+import { useT } from '@/lib/i18n/client';
 
 /** The owner's menu on a cookbook page: Rename, Delete. */
 export function CookbookActions({ cookbookId, name }: { cookbookId: string; name: string }) {
   const [dialog, setDialog] = useState<'rename' | 'delete' | null>(null);
+  const t = useT();
 
   return (
     <>
       <Menu
-        label="Cookbook actions"
+        label={t('cookbook.actions')}
         trigger={<Icon icon={Ellipsis} size="md" />}
         triggerClassName="inline-flex size-10 items-center justify-center rounded-md border border-line-strong bg-surface hover:bg-surface-2"
         entries={[
-          { kind: 'item', label: 'Rename', icon: Pencil, onSelect: () => setDialog('rename') },
+          {
+            kind: 'item',
+            label: t('cookbook.rename'),
+            icon: Pencil,
+            onSelect: () => setDialog('rename'),
+          },
           { kind: 'separator' },
           {
             kind: 'item',
-            label: 'Delete cookbook',
+            label: t('cookbook.delete'),
             icon: Trash2,
             danger: true,
             onSelect: () => setDialog('delete'),
@@ -62,13 +69,14 @@ interface DialogProps {
 }
 
 function RenameDialog({ open, onClose, cookbookId, name }: DialogProps) {
+  const t = useT();
   const { showToast } = useToast();
   const [state, formAction, pending] = useActionState<FormState, FormData>(
     async (previous, formData) => {
       const result = await renameCookbookAction(previous, formData);
       if (!result.error) {
         onClose();
-        showToast('Cookbook renamed');
+        showToast(t('cookbook.renamed'));
       }
       return result;
     },
@@ -76,11 +84,17 @@ function RenameDialog({ open, onClose, cookbookId, name }: DialogProps) {
   );
 
   return (
-    <Dialog open={open} onClose={onClose} title="Rename cookbook" busy={pending} size="sm">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={t('cookbook.renameTitle')}
+      busy={pending}
+      size="sm"
+    >
       {open && (
         <form action={formAction} className="space-y-5 pb-3">
           <input type="hidden" name="cookbookId" value={cookbookId} />
-          <Field label="Name" error={state.error}>
+          <Field label={t('cookbook.name')} error={state.error}>
             <Input
               name="name"
               defaultValue={name}
@@ -91,10 +105,10 @@ function RenameDialog({ open, onClose, cookbookId, name }: DialogProps) {
           </Field>
           <div className="flex justify-end gap-3">
             <Button variant="ghost" size="md" onClick={onClose} disabled={pending}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" size="md" pending={pending}>
-              {pending ? 'Saving…' : 'Save'}
+              {pending ? t('common.saving') : t('common.save')}
             </Button>
           </div>
         </form>
@@ -104,6 +118,7 @@ function RenameDialog({ open, onClose, cookbookId, name }: DialogProps) {
 }
 
 function DeleteDialog({ open, onClose, cookbookId, name }: DialogProps) {
+  const t = useT();
   const [typed, setTyped] = useState('');
   const [state, formAction, pending] = useActionState<FormState, FormData>(deleteCookbookAction, {
     error: null,
@@ -116,15 +131,15 @@ function DeleteDialog({ open, onClose, cookbookId, name }: DialogProps) {
         setTyped('');
         onClose();
       }}
-      title="Delete this cookbook?"
-      description="Every recipe in it, with its photos and cook log, is deleted for everyone it’s shared with. This can’t be undone."
+      title={t('cookbook.deleteTitle')}
+      description={t('cookbook.deleteBody')}
       busy={pending}
       size="sm"
     >
       {open && (
         <form action={formAction} className="space-y-5 pb-3">
           <input type="hidden" name="cookbookId" value={cookbookId} />
-          <Field label={`Type “${name}” to confirm`} error={state.error}>
+          <Field label={t('cookbook.typeToConfirm', { name })} error={state.error}>
             <Input
               name="confirmation"
               value={typed}
@@ -135,7 +150,7 @@ function DeleteDialog({ open, onClose, cookbookId, name }: DialogProps) {
           </Field>
           <div className="flex justify-end gap-3">
             <Button variant="ghost" size="md" onClick={onClose} disabled={pending} autoFocus>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               type="submit"
@@ -144,7 +159,7 @@ function DeleteDialog({ open, onClose, cookbookId, name }: DialogProps) {
               pending={pending}
               disabled={!confirmsName(typed, name)}
             >
-              {pending ? 'Deleting…' : 'Delete cookbook'}
+              {pending ? t('common.deleting') : t('cookbook.delete')}
             </Button>
           </div>
         </form>

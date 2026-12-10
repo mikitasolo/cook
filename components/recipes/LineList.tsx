@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { Menu, type MenuEntry } from '@/components/ui/Menu';
 import { cn } from '@/lib/cn';
+import { useT } from '@/lib/i18n/client';
 
 interface LineListProps<T extends { id: string }> {
   lines: T[];
@@ -39,12 +40,15 @@ export function LineList<T extends { id: string }>({
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  const t = useT();
 
   const move = (from: number, to: number, focusHandle = false) => {
     if (to < 0 || to >= lines.length) return;
     const line = lines[from];
     onChange(moveLine(lines, from, to));
-    setAnnouncement(`${describe(line, from)} moved to position ${to + 1} of ${lines.length}`);
+    setAnnouncement(
+      t('lines.moved', { name: describe(line, from), n: to + 1, total: lines.length })
+    );
     if (focusHandle) {
       requestAnimationFrame(() =>
         document.querySelector<HTMLElement>(`[data-handle="${line.id}"]`)?.focus()
@@ -79,8 +83,8 @@ export function LineList<T extends { id: string }>({
               type="button"
               draggable
               data-handle={line.id}
-              aria-label={`Reorder ${describe(line, index)}`}
-              title="Drag, or use the arrow keys"
+              aria-label={t('lines.reorder', { name: describe(line, index) })}
+              title={t('lines.drag')}
               onDragStart={(event) => {
                 event.dataTransfer.effectAllowed = 'move';
                 setDragging(index);
@@ -101,7 +105,7 @@ export function LineList<T extends { id: string }>({
             </button>
             <div className="min-w-0 flex-1">{renderLine(line, index)}</div>
             <Menu
-              label={`${describe(line, index)} actions`}
+              label={t('lines.actions', { name: describe(line, index) })}
               trigger={<Icon icon={EllipsisVertical} size="md" />}
               triggerClassName="mt-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2"
               entries={[
@@ -110,7 +114,7 @@ export function LineList<T extends { id: string }>({
                   ? [
                       {
                         kind: 'item' as const,
-                        label: 'Move up',
+                        label: t('lines.moveUp'),
                         icon: ArrowUp,
                         onSelect: () => move(index, index - 1),
                       },
@@ -120,7 +124,7 @@ export function LineList<T extends { id: string }>({
                   ? [
                       {
                         kind: 'item' as const,
-                        label: 'Move down',
+                        label: t('lines.moveDown'),
                         icon: ArrowDown,
                         onSelect: () => move(index, index + 1),
                       },
@@ -129,7 +133,7 @@ export function LineList<T extends { id: string }>({
                 ...(lines.length > 1 ? [{ kind: 'separator' as const }] : []),
                 {
                   kind: 'item' as const,
-                  label: 'Remove',
+                  label: t('common.remove'),
                   icon: Trash2,
                   danger: true,
                   onSelect: () => onChange(lines.filter((_, i) => i !== index)),

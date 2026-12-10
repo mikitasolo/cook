@@ -1,11 +1,12 @@
+import { tEn, type Translate } from '@/lib/i18n/translate';
 import type { IngredientItem } from './types';
 
-/** "75" → "1 h 15 min"; "45" → "45 min"; "120" → "2 h". */
-export function formatMinutes(minutes: number): string {
+/** "75" → "1 h 15 min"; "45" → "45 min"; "120" → "2 h" (Russian: "1 ч 15 мин"). */
+export function formatMinutes(minutes: number, t: Translate = tEn): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  if (h === 0) return `${m} min`;
-  return m === 0 ? `${h} h` : `${h} h ${m} min`;
+  if (h === 0) return t('time.min', { m });
+  return m === 0 ? t('time.h', { h }) : t('time.hMin', { h, m });
 }
 
 /** Prep + cook, or whichever is known; null when neither is. */

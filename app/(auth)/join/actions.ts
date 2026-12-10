@@ -7,6 +7,8 @@ import { getDb } from '@/db/client';
 import { getCookbookAccess } from '@/lib/access';
 import { joinWithInvite, resolveInvite } from '@/lib/invites';
 import { rateLimit, retryAfterText, userKey } from '@/lib/rateLimit';
+import { getT } from '@/lib/i18n/server';
+import type { Translate } from '@/lib/i18n/translate';
 import { getCurrentUser } from '@/lib/session';
 import type { MemberRole } from '@/db/schema';
 
@@ -26,7 +28,9 @@ export async function previewInviteAction(token: string): Promise<InvitePreview>
   const user = await getCurrentUser();
   if (!user) return { status: 'signed-out' };
   const limited = await rateLimit('inviteJoin', userKey(user.id));
-  if (!limited.ok) return { status: 'busy', message: busyMessage(limited.retryAfterSeconds) };
+  if (!limited.ok) {
+    return { status: 'busy', message: busyMessage(await getT(), limited.retryAfterSeconds) };
+  }
   const db = await getDb();
   const invite = await resolveInvite(db, token);
   if (!invite) return { status: 'invalid' };
@@ -50,16 +54,17 @@ export async function acceptInviteAction(token: string): Promise<{ error: string
   const user = await getCurrentUser();
   if (!user) redirect('/sign-in?next=%2Fjoin');
   const limited = await rateLimit('inviteJoin', userKey(user.id));
-  if (!limited.ok) return { error: busyMessage(limited.retryAfterSeconds) };
+  const t = await getT();
+  if (!limited.ok) return { error: busyMessage(t, limited.retryAfterSeconds) };
   const db = await getDb();
   const invite = await resolveInvite(db, token);
-  if (!invite) return { error: 'This invite link doesn’t work any more. Ask for a new one.' };
+  if (!invite) return { error: t('join.err.dead') };
   await joinWithInvite(db, invite, user.id);
   revalidatePath('/');
   redirect(`/cookbooks/${invite.cookbookId}` as Route);
 }
 
 /** Opening and joining are limited per person (`inviteJoin`), before any lookup. */
-function busyMessage(retryAfterSeconds: number): string {
-  return `You’ve opened a lot of invite links. Try again ${retryAfterText(retryAfterSeconds)}.`;
+function busyMessage(t: Translate, retryAfterSeconds: number): string {
+  return t('rate.invites', { when: retryAfterText(retryAfterSeconds, t) });
 }

@@ -6,6 +6,7 @@ import { Stars } from '@/components/ui/StarRating';
 import type { ActivityItem } from '@/lib/activity/data';
 import { actorLabel } from '@/lib/activity/format';
 import { formatCalendarDate } from '@/lib/calendarDate';
+import { tEn, type Translate } from '@/lib/i18n/translate';
 import { LocalDay } from './LocalDay';
 
 const ICONS: Record<ActivityItem['kind'], LucideIcon> = {
@@ -22,18 +23,22 @@ const ICONS: Record<ActivityItem['kind'], LucideIcon> = {
 export function ActivityFeed({
   items,
   currentYear,
+  t = tEn,
 }: {
   items: ActivityItem[];
   currentYear: number;
+  t?: Translate;
 }) {
   if (items.length === 0) return null;
   return (
     <section aria-labelledby="activity-heading" className="mt-12 max-w-2xl">
       <h2 id="activity-heading" className="text-xl">
-        Recent activity
+        {t('activity.heading')}
       </h2>
       <ol className="mt-4 divide-y divide-line">
         {items.map((item) => {
+          const verb = (kind: 'joined' | 'cooked' | 'added') =>
+            t(item.mine ? `activity.${kind}.you` : `activity.${kind}`);
           return (
             <li key={item.key} className="flex items-start gap-3 py-3">
               <span
@@ -44,12 +49,12 @@ export function ActivityFeed({
               </span>
               <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="[overflow-wrap:break-word]">
-                  <span className="font-medium">{actorLabel(item)}</span>{' '}
+                  <span className="font-medium">{actorLabel(item, t)}</span>{' '}
                   {item.kind === 'joined' ? (
-                    'joined the cookbook'
+                    verb('joined')
                   ) : (
                     <>
-                      {item.kind === 'cooked' ? 'cooked' : 'added'}{' '}
+                      {verb(item.kind === 'cooked' ? 'cooked' : 'added')}{' '}
                       <Link
                         href={`/recipes/${item.recipeId}` as Route}
                         className="font-medium text-accent underline-offset-2 hover:underline"
@@ -62,7 +67,7 @@ export function ActivityFeed({
                 {item.kind === 'cooked' && item.rating != null && <Stars value={item.rating} />}
                 {item.kind === 'cooked' ? (
                   <time dateTime={item.cookedOn} className="text-sm text-muted">
-                    {formatCalendarDate(item.cookedOn, currentYear)}
+                    {formatCalendarDate(item.cookedOn, currentYear, t.locale)}
                   </time>
                 ) : (
                   <LocalDay at={item.at.toISOString()} currentYear={currentYear} />

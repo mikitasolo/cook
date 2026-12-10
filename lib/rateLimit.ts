@@ -2,6 +2,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
+import { tEn, type Translate } from '@/lib/i18n/translate';
 
 /**
  * Rate limits on the surfaces worth abusing: the sign-in email (cost, and an
@@ -215,10 +216,9 @@ export async function rateLimit<N extends LimiterName>(
 }
 
 /** "Try again in 4 minutes", for a refused request. */
-export function retryAfterText(seconds: number): string {
-  if (seconds < 60) return 'in a minute';
-  const minutes = Math.ceil(seconds / 60);
-  return `in ${minutes} minute${minutes === 1 ? '' : 's'}`;
+export function retryAfterText(seconds: number, t: Translate = tEn): string {
+  if (seconds < 60) return t('rate.inAMinute');
+  return t('rate.inMinutes', { count: Math.ceil(seconds / 60) });
 }
 
 /** A 429 for a route handler. */

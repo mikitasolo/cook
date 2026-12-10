@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
 import type { PhotoView } from '@/lib/photos/data';
+import { useT } from '@/lib/i18n/client';
 
 export const MAX_PHOTOS = 11;
 const ACCEPT = 'image/jpeg,image/png,image/webp,image/avif';
@@ -53,6 +54,7 @@ export function PhotosEditor({
   const input = useRef<HTMLInputElement>(null);
   const headingId = useId();
   const { showToast } = useToast();
+  const t = useT();
   const room = max - value.length - uploading;
   // The list as last changed, so an upload finishing later builds on removals
   // made meanwhile instead of the list it started from.
@@ -79,7 +81,7 @@ export function PhotosEditor({
   const upload = async (files: File[]) => {
     const batch = files.slice(0, Math.max(0, room));
     if (files.length > batch.length)
-      showToast(cover ? `A recipe can have ${max} photos.` : `Up to ${max} photos.`, {
+      showToast(t(cover ? 'photos.limitRecipe' : 'photos.limitLog', { max }), {
         tone: 'error',
       });
     setUploading((n) => n + batch.length);
@@ -89,7 +91,7 @@ export function PhotosEditor({
       try {
         const res = await fetch('/api/photos', { method: 'POST', body });
         const answer = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(answer.error ?? 'Couldn’t upload that photo.');
+        if (!res.ok) throw new Error(answer.error ?? t('photos.uploadFailed'));
         if (!mounted.current) {
           // The form closed while this was uploading: nothing will save it.
           releaseUpload(answer.id);
@@ -98,7 +100,7 @@ export function PhotosEditor({
         onUploaded(answer.id);
         change([...latest.current, answer as PhotoView]);
       } catch (error) {
-        showToast(error instanceof Error ? error.message : 'Couldn’t upload that photo.', {
+        showToast(error instanceof Error ? error.message : t('photos.uploadFailed'), {
           tone: 'error',
         });
       } finally {
@@ -116,10 +118,10 @@ export function PhotosEditor({
     <section aria-labelledby={headingId} className="space-y-3">
       <div>
         <h2 id={headingId} className={compact ? 'font-sans text-sm font-medium' : 'text-xl'}>
-          Photos
+          {t('photos.title')}
         </h2>
         <p className="mt-1 text-sm text-muted">
-          {cover ? `The first one is the cover. Up to ${max}.` : `Optional. Up to ${max}.`}
+          {t(cover ? 'photos.coverHint' : 'photos.optionalHint', { max })}
         </p>
       </div>
       <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
@@ -130,22 +132,24 @@ export function PhotosEditor({
           >
             <Image
               src={photo.url}
-              alt={cover && index === 0 ? 'Cover photo' : `Photo ${index + 1}`}
+              alt={
+                cover && index === 0 ? t('photos.coverPhoto') : t('photos.photoN', { n: index + 1 })
+              }
               fill
               sizes="(min-width: 640px) 160px, 33vw"
               className="object-cover"
             />
             {cover && index === 0 && (
               <span className="absolute bottom-1.5 left-1.5 rounded-full bg-ink/70 px-2 py-0.5 text-xs font-medium text-paper">
-                Cover
+                {t('photos.cover')}
               </span>
             )}
             <div className="absolute top-1.5 right-1.5 flex gap-1">
               {cover && index > 0 && (
                 <button
                   type="button"
-                  aria-label={`Make photo ${index + 1} the cover`}
-                  title="Make cover"
+                  aria-label={t('photos.makeCoverN', { n: index + 1 })}
+                  title={t('photos.makeCover')}
                   onClick={() => change([photo, ...value.filter((p) => p.id !== photo.id)])}
                   className="inline-flex size-8 items-center justify-center rounded-full bg-ink/70 text-paper hover:bg-ink/85"
                 >
@@ -155,9 +159,11 @@ export function PhotosEditor({
               <button
                 type="button"
                 aria-label={
-                  cover && index === 0 ? 'Remove cover photo' : `Remove photo ${index + 1}`
+                  cover && index === 0
+                    ? t('photos.removeCover')
+                    : t('photos.removeN', { n: index + 1 })
                 }
-                title="Remove"
+                title={t('common.remove')}
                 onClick={() => remove(photo)}
                 className="inline-flex size-8 items-center justify-center rounded-full bg-ink/70 text-paper hover:bg-ink/85"
               >
@@ -169,7 +175,7 @@ export function PhotosEditor({
         {Array.from({ length: uploading }, (_, i) => (
           <li
             key={`uploading-${i}`}
-            aria-label="Uploading photo"
+            aria-label={t('photos.uploading')}
             className="flex aspect-square items-center justify-center rounded-lg bg-surface-2 text-muted"
           >
             <Icon icon={LoaderCircle} size="lg" className="animate-spin" />
@@ -186,7 +192,7 @@ export function PhotosEditor({
               )}
             >
               <Icon icon={ImagePlus} size="lg" />
-              Add photos
+              {t('photos.add')}
             </button>
             <input
               ref={input}
@@ -194,7 +200,7 @@ export function PhotosEditor({
               accept={ACCEPT}
               multiple
               hidden
-              aria-label="Add photos"
+              aria-label={t('photos.add')}
               onChange={(event) => {
                 const files = Array.from(event.target.files ?? []);
                 event.target.value = '';

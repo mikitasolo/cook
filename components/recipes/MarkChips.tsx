@@ -4,11 +4,12 @@ import type { Route } from 'next';
 import { Icon } from '@/components/ui/Icon';
 import type { RecipeMarkKind } from '@/db/schema';
 import { cn } from '@/lib/cn';
+import { tEn, type Translate } from '@/lib/i18n/translate';
 
 export const MARK_FILTERS = [
-  { kind: 'favorite', label: 'Favorites', icon: Heart },
-  { kind: 'want', label: 'Want to cook', icon: Bookmark },
-] as const satisfies readonly { kind: RecipeMarkKind; label: string; icon: unknown }[];
+  { kind: 'favorite', icon: Heart },
+  { kind: 'want', icon: Bookmark },
+] as const satisfies readonly { kind: RecipeMarkKind; icon: unknown }[];
 
 /**
  * "Favorites" / "Want to cook" as links that filter by the viewer's own marks
@@ -18,10 +19,12 @@ export function MarkChips({
   path,
   keep = {},
   active,
+  t = tEn,
 }: {
   path: string;
   keep?: Record<string, string | null | undefined>;
   active: RecipeMarkKind | null;
+  t?: Translate;
 }) {
   const href = (mark: RecipeMarkKind | null) => {
     const params = new URLSearchParams();
@@ -31,9 +34,9 @@ export function MarkChips({
     return `${path}${query ? `?${query}` : ''}` as Route;
   };
   return (
-    <nav aria-label="Filter by your marks">
+    <nav aria-label={t('mark.filter')}>
       <ul className="flex flex-wrap gap-2">
-        {MARK_FILTERS.map(({ kind, label, icon }) => {
+        {MARK_FILTERS.map(({ kind, icon }) => {
           const on = kind === active;
           return (
             <li key={kind}>
@@ -48,7 +51,7 @@ export function MarkChips({
                 )}
               >
                 <Icon icon={icon} size="sm" />
-                {label}
+                {t(`mark.${kind}`)}
               </Link>
             </li>
           );

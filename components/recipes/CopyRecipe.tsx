@@ -9,6 +9,7 @@ import { Field } from '@/components/ui/Field';
 import { Icon } from '@/components/ui/Icon';
 import { Menu } from '@/components/ui/Menu';
 import { Select } from '@/components/ui/Select';
+import { useT } from '@/lib/i18n/client';
 
 export interface CopyTargetOption {
   id: string;
@@ -31,6 +32,7 @@ export function CopyRecipe({
   title: string;
   targets: CopyTargetOption[];
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [picked, setTargetId] = useState(targets[0]?.id ?? '');
   // A refresh can drop the picked cookbook from the list: fall back to the
@@ -47,13 +49,13 @@ export function CopyRecipe({
   return (
     <>
       <Menu
-        label="More recipe actions"
+        label={t('copy.menu')}
         trigger={<Icon icon={Ellipsis} size="md" />}
         triggerClassName="inline-flex size-10 items-center justify-center rounded-md border border-line-strong bg-surface hover:bg-surface-2"
         entries={[
           {
             kind: 'item',
-            label: 'Copy to another cookbook',
+            label: t('copy.item'),
             icon: BookCopy,
             onSelect: () => setOpen(true),
           },
@@ -64,12 +66,12 @@ export function CopyRecipe({
         onClose={close}
         busy={pending}
         size="sm"
-        title="Copy to another cookbook"
-        description={`A copy of “${title}” is added as a new recipe, with its photos. The cook log isn’t copied.`}
+        title={t('copy.item')}
+        description={t('copy.body', { title })}
         footer={
           <>
             <Button variant="ghost" size="md" onClick={close} disabled={pending}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               size="md"
@@ -83,14 +85,14 @@ export function CopyRecipe({
                 })
               }
             >
-              {pending ? 'Copying…' : 'Copy recipe'}
+              {pending ? t('copy.pending') : t('copy.submit')}
             </Button>
           </>
         }
       >
         {open && (
           <div>
-            <Field label="Cookbook" error={error}>
+            <Field label={t('copy.cookbook')} error={error}>
               <Select
                 value={targetId}
                 onChange={(event) => setTargetId(event.target.value)}

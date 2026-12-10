@@ -9,6 +9,7 @@ import { Icon } from '@/components/ui/Icon';
 import { Menu, type MenuEntry } from '@/components/ui/Menu';
 import { useToast } from '@/components/ui/Toast';
 import { CookLogDialog, type CookLogDraft } from './CookLogDialog';
+import { useT } from '@/lib/i18n/client';
 
 interface Props {
   logId: string;
@@ -21,16 +22,24 @@ export function CookLogEntryActions({ logId, entry, canEdit, canDelete }: Props)
   const [dialog, setDialog] = useState<'edit' | 'delete' | null>(null);
   const [pending, startTransition] = useTransition();
   const { showToast } = useToast();
+  const t = useT();
 
   const entries: MenuEntry[] = [
     ...(canEdit
-      ? [{ kind: 'item' as const, label: 'Edit', icon: Pencil, onSelect: () => setDialog('edit') }]
+      ? [
+          {
+            kind: 'item' as const,
+            label: t('common.edit'),
+            icon: Pencil,
+            onSelect: () => setDialog('edit'),
+          },
+        ]
       : []),
     ...(canDelete
       ? [
           {
             kind: 'item' as const,
-            label: 'Delete',
+            label: t('common.delete'),
             icon: Trash2,
             danger: true,
             onSelect: () => setDialog('delete'),
@@ -42,7 +51,7 @@ export function CookLogEntryActions({ logId, entry, canEdit, canDelete }: Props)
   return (
     <>
       <Menu
-        label="Entry actions"
+        label={t('cooklog.entryActions')}
         trigger={<Icon icon={EllipsisVertical} size="md" />}
         triggerClassName="inline-flex size-9 items-center justify-center rounded-md text-muted hover:bg-surface-2"
         entries={entries}
@@ -51,10 +60,10 @@ export function CookLogEntryActions({ logId, entry, canEdit, canDelete }: Props)
         <CookLogDialog
           open={dialog === 'edit'}
           onClose={() => setDialog(null)}
-          title="Edit entry"
+          title={t('cooklog.editTitle')}
           initial={entry}
-          submitLabel="Save"
-          successMessage="Entry updated"
+          submitLabel={t('common.save')}
+          successMessage={t('cooklog.updated')}
           onSave={(input) => updateCookLogAction(logId, input)}
         />
       )}
@@ -63,8 +72,8 @@ export function CookLogEntryActions({ logId, entry, canEdit, canDelete }: Props)
         onClose={() => setDialog(null)}
         busy={pending}
         size="sm"
-        title="Delete this entry?"
-        description="It disappears from the cook log for everyone."
+        title={t('cooklog.deleteTitle')}
+        description={t('cooklog.deleteBody')}
         footer={
           <>
             <Button
@@ -74,7 +83,7 @@ export function CookLogEntryActions({ logId, entry, canEdit, canDelete }: Props)
               disabled={pending}
               autoFocus
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               variant="danger"
@@ -84,13 +93,13 @@ export function CookLogEntryActions({ logId, entry, canEdit, canDelete }: Props)
                 startTransition(async () => {
                   const result = await deleteCookLogAction(logId);
                   setDialog(null);
-                  showToast(result.ok ? 'Entry deleted' : result.error, {
+                  showToast(result.ok ? t('cooklog.deleted') : result.error, {
                     tone: result.ok ? 'success' : 'error',
                   });
                 })
               }
             >
-              {pending ? 'Deleting…' : 'Delete entry'}
+              {pending ? t('common.deleting') : t('cooklog.deleteButton')}
             </Button>
           </>
         }

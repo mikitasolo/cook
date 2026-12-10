@@ -20,7 +20,7 @@ import { todayIn } from '@/lib/calendarDate';
 import { copyTargets } from '@/lib/cookbooks';
 import { cookStats, listCookLog, NO_STATS } from '@/lib/cookLog/data';
 import { recipePhotos } from '@/lib/photos/data';
-import { plural } from '@/lib/plural';
+import { getT } from '@/lib/i18n/server';
 import { getRecipeForUser } from '@/lib/recipes/data';
 import { marksOn } from '@/lib/recipes/marks';
 import { formatMinutes, sourceHost, totalMinutes } from '@/lib/recipes/format';
@@ -32,11 +32,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { recipeId } = await params;
   const user = await getCurrentUser();
   const found = user && (await getRecipeForUser(await getDb(), user.id, recipeId));
-  return { title: found ? found.recipe.title : 'Not found' };
+  return { title: found ? found.recipe.title : (await getT())('common.notFound') };
 }
 
 export default async function RecipePage({ params }: Props) {
   const { recipeId } = await params;
+  const t = await getT();
   const user = await requireUser(`/recipes/${recipeId}`);
   const db = await getDb();
   const found = await getRecipeForUser(db, user.id, recipeId);
@@ -54,18 +55,28 @@ export default async function RecipePage({ params }: Props) {
   const total = totalMinutes(recipe.prepMinutes, recipe.cookMinutes);
   const facts = [
     recipe.servings != null && {
-      label: 'Serves',
-      value: plural(recipe.servings, 'person', 'people'),
+      kind: 'serves',
+      label: t('recipe.serves'),
+      value: t('recipe.people', { count: recipe.servings }),
     },
-    recipe.prepMinutes != null && { label: 'Prep', value: formatMinutes(recipe.prepMinutes) },
-    recipe.cookMinutes != null && { label: 'Cook', value: formatMinutes(recipe.cookMinutes) },
+    recipe.prepMinutes != null && {
+      kind: 'prep',
+      label: t('recipe.prep'),
+      value: formatMinutes(recipe.prepMinutes, t),
+    },
+    recipe.cookMinutes != null && {
+      kind: 'cook',
+      label: t('recipe.cook'),
+      value: formatMinutes(recipe.cookMinutes, t),
+    },
     total != null &&
       recipe.prepMinutes != null &&
       recipe.cookMinutes != null && {
-        label: 'Total',
-        value: formatMinutes(total),
+        kind: 'total',
+        label: t('recipe.total'),
+        value: formatMinutes(total, t),
       },
-  ].filter((fact): fact is { label: string; value: string } => Boolean(fact));
+  ].filter((fact): fact is { kind: string; label: string; value: string } => Boolean(fact));
 
   let stepNumber = 0;
   const steps = recipe.steps.map((line) =>
@@ -95,7 +106,7 @@ export default async function RecipePage({ params }: Props) {
               className={buttonClassName({ variant: 'secondary', size: 'md' })}
             >
               <Icon icon={CookingPot} size="sm" className="mr-2" />
-              Cook mode
+              {t('recipe.cookMode')}
             </Link>
           )}
           <PrintButton />
@@ -122,7 +133,7 @@ export default async function RecipePage({ params }: Props) {
 
       {recipe.tags.length > 0 && (
         <div className="mt-5 print:hidden">
-          <TagChips cookbookId={access.cookbook.id} tags={recipe.tags} label="Tags" />
+          <TagChips cookbookId={access.cookbook.id} tags={recipe.tags} label={t('recipe.tags')} />
         </div>
       )}
 
@@ -130,12 +141,10 @@ export default async function RecipePage({ params }: Props) {
         <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3 border-y border-line py-4 print:mt-4 print:py-2">
           {facts.map((fact) => (
             <div
-              key={fact.label}
+              key={fact.kind}
               // The ingredient list prints its own (possibly scaled) servings line.
               className={
-                fact.label === 'Serves' && recipe.ingredients.length > 0
-                  ? 'print:hidden'
-                  : undefined
+                fact.kind === 'serves' && recipe.ingredients.length > 0 ? 'print:hidden' : undefined
               }
             >
               <dt className="text-xs font-medium tracking-wide text-muted uppercase">
@@ -153,7 +162,7 @@ export default async function RecipePage({ params }: Props) {
           className="lg:sticky lg:top-24 lg:self-start print:static"
         >
           <h2 id="ingredients" className="mb-4 text-2xl">
-            Ingredients
+            {t('recipe.ingredients')}
           </h2>
           {recipe.ingredients.length > 0 ? (
             <ScaledIngredients
@@ -164,13 +173,13 @@ export default async function RecipePage({ params }: Props) {
               shopping={{ userId: user.id, title: recipe.title }}
             />
           ) : (
-            <p className="text-muted">No ingredients listed.</p>
+            <p className="text-muted">{t('recipe.noIngredients')}</p>
           )}
         </section>
 
         <section aria-labelledby="method">
           <h2 id="method" className="mb-4 text-2xl">
-            Method
+            {t('recipe.method')}
           </h2>
           {steps.length > 0 ? (
             <ol className="space-y-6 print:space-y-3">
@@ -191,7 +200,7 @@ export default async function RecipePage({ params }: Props) {
                       {line.number}
                     </span>
                     <p className="text-lg leading-8 whitespace-pre-line">
-                      <span className="sr-only">Step {line.number}: </span>
+                      <span className="sr-only">{t('recipe.step', { n: line.number })}</span>
                       {line.text}
                     </p>
                   </li>
@@ -199,18 +208,18 @@ export default async function RecipePage({ params }: Props) {
               )}
             </ol>
           ) : (
-            <p className="text-muted">No steps yet.</p>
+            <p className="text-muted">{t('recipe.noSteps')}</p>
           )}
 
           {recipe.notes && (
             <aside className="mt-10 rounded-xl border border-line bg-surface p-5 print:mt-6 print:break-inside-avoid print:bg-transparent">
-              <h2 className="mb-2 text-lg">Notes</h2>
+              <h2 className="mb-2 text-lg">{t('recipe.notes')}</h2>
               <p className="whitespace-pre-line text-muted">{recipe.notes}</p>
             </aside>
           )}
           {recipe.sourceUrl && (
             <p className="mt-6 text-sm text-muted">
-              From{' '}
+              {t('recipe.from')}{' '}
               <a
                 href={recipe.sourceUrl}
                 target="_blank"
@@ -231,6 +240,7 @@ export default async function RecipePage({ params }: Props) {
           role={access.role}
           viewerId={user.id}
           currentYear={currentYear}
+          t={t}
         />
       </div>
     </main>

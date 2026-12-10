@@ -32,14 +32,16 @@ import {
 } from '@/lib/photos/data';
 import { getPhotoStorage } from '@/lib/photos/storage';
 import { rateLimit, retryAfterText, userKey } from '@/lib/rateLimit';
+import type { MessageKey } from '@/lib/i18n/messages/en';
+import { getT } from '@/lib/i18n/server';
 import { getCurrentUser } from '@/lib/session';
 
 export type SaveRecipeResult = { error: string; fieldErrors?: FieldErrors };
 
-const GONE = "This recipe isn't available any more.";
-const NOT_EDITOR = 'Only the owner and editors of this cookbook can change its recipes.';
-const INVALID = 'Some fields need a look.';
-const PHOTO_GONE = 'A photo couldn’t be added. Remove it and upload it again.';
+const GONE = 'err.recipeGone';
+const NOT_EDITOR = 'err.notEditor';
+const INVALID = 'err.invalid';
+const PHOTO_GONE = 'err.photoGone';
 
 async function signedInUserId(): Promise<string> {
   const user = await getCurrentUser();
@@ -53,16 +55,17 @@ export async function createRecipeAction(
   input: RecipeInput
 ): Promise<SaveRecipeResult> {
   const userId = await signedInUserId();
+  const t = await getT();
   const db = await getDb();
   const result = await authorizeCookbook(db, userId, cookbookId, 'editRecipes');
   if (!result.ok) {
     return {
-      error: result.reason === 'forbidden' ? NOT_EDITOR : "This cookbook isn't available any more.",
+      error: result.reason === 'forbidden' ? t(NOT_EDITOR) : t('err.gone'),
     };
   }
 
   const parsed = recipeInputSchema.safeParse(input);
-  if (!parsed.success) return { error: INVALID, fieldErrors: fieldErrors(parsed.error) };
+  if (!parsed.success) return { error: t(INVALID), fieldErrors: fieldErrors(parsed.error, t.text) };
 
   let recipe;
   try {
@@ -76,7 +79,7 @@ export async function createRecipeAction(
       return created;
     });
   } catch (error) {
-    if (error instanceof PhotoNotAttachable) return { error: PHOTO_GONE };
+    if (error instanceof PhotoNotAttachable) return { error: t(PHOTO_GONE) };
     throw error;
   }
   revalidatePath(`/cookbooks/${cookbookId}`);
@@ -90,13 +93,14 @@ export async function updateRecipeAction(
   input: RecipeInput
 ): Promise<SaveRecipeResult> {
   const userId = await signedInUserId();
+  const t = await getT();
   const db = await getDb();
   const found = await getRecipeForUser(db, userId, recipeId);
-  if (!found) return { error: GONE };
-  if (!can(found.access.role, 'editRecipes')) return { error: NOT_EDITOR };
+  if (!found) return { error: t(GONE) };
+  if (!can(found.access.role, 'editRecipes')) return { error: t(NOT_EDITOR) };
 
   const parsed = recipeInputSchema.safeParse(input);
-  if (!parsed.success) return { error: INVALID, fieldErrors: fieldErrors(parsed.error) };
+  if (!parsed.success) return { error: t(INVALID), fieldErrors: fieldErrors(parsed.error, t.text) };
 
   let dropped: string[] | null;
   try {
@@ -106,12 +110,12 @@ export async function updateRecipeAction(
       return setRecipePhotos(tx, { recipeId, actorId: userId, photoIds: parsed.data.photos });
     });
   } catch (error) {
-    if (error instanceof PhotoNotAttachable) return { error: PHOTO_GONE };
+    if (error instanceof PhotoNotAttachable) return { error: t(PHOTO_GONE) };
     // The recipe was deleted after the check above: attaching its photos broke the foreign key.
-    if (isForeignKeyViolation(error)) return { error: GONE };
+    if (isForeignKeyViolation(error)) return { error: t(GONE) };
     throw error;
   }
-  if (!dropped) return { error: GONE };
+  if (!dropped) return { error: t(GONE) };
   // Free removed photos' files only once the save has committed.
   await getPhotoStorage().remove(dropped);
   revalidatePath(`/recipes/${recipeId}`);
@@ -119,12 +123,11 @@ export async function updateRecipeAction(
   redirect(`/recipes/${recipeId}` as Route);
 }
 
-const TARGET_GONE = "That cookbook isn't available any more.";
-const NOT_TARGET_EDITOR = 'You can only copy into a cookbook you can add recipes to.';
-const SAME_COOKBOOK = 'This recipe is already in that cookbook. Pick another one.';
-const COPY_NO_SPACE =
-  'This recipe’s photos won’t fit in your photo space. Remove some photos first.';
-const COPY_PHOTOS_FAILED = 'The photos couldn’t be copied. Try again.';
+const TARGET_GONE = 'err.targetGone';
+const NOT_TARGET_EDITOR = 'err.notTargetEditor';
+const SAME_COOKBOOK = 'err.sameCookbook';
+const COPY_NO_SPACE = 'err.copyNoSpace';
+const COPY_PHOTOS_FAILED = 'err.copyPhotosFailed';
 
 class CopyRefused extends Error {
   constructor(readonly reason: 'source' | 'not-found' | 'forbidden' | 'quota') {
@@ -132,11 +135,11 @@ class CopyRefused extends Error {
   }
 }
 
-function targetRefusal(reason: 'not-found' | 'forbidden'): string {
+function targetRefusal(reason: 'not-found' | 'forbidden'): MessageKey {
   return reason === 'forbidden' ? NOT_TARGET_EDITOR : TARGET_GONE;
 }
 
-function copyRefusal(reason: CopyRefused['reason']): string {
+function copyRefusal(reason: CopyRefused['reason']): MessageKey {
   if (reason === 'source') return GONE;
   if (reason === 'quota') return COPY_NO_SPACE;
   return targetRefusal(reason);
@@ -160,28 +163,29 @@ export async function copyRecipeAction(
   targetCookbookId: string
 ): Promise<{ error: string }> {
   const userId = await signedInUserId();
+  const t = await getT();
   const db = await getDb();
   // The source first: a recipe the caller can't open answers like a missing
   // one, whatever the target, so nothing about it leaks through the target.
-  if (typeof recipeId !== 'string') return { error: GONE };
+  if (typeof recipeId !== 'string') return { error: t(GONE) };
   const found = await getRecipeForUser(db, userId, recipeId);
-  if (!found || !can(found.access.role, 'read')) return { error: GONE };
-  if (typeof targetCookbookId !== 'string') return { error: TARGET_GONE };
-  if (targetCookbookId === found.recipe.cookbookId) return { error: SAME_COOKBOOK };
+  if (!found || !can(found.access.role, 'read')) return { error: t(GONE) };
+  if (typeof targetCookbookId !== 'string') return { error: t(TARGET_GONE) };
+  if (targetCookbookId === found.recipe.cookbookId) return { error: t(SAME_COOKBOOK) };
   const target = await authorizeCookbook(db, userId, targetCookbookId, 'editRecipes');
-  if (!target.ok) return { error: targetRefusal(target.reason) };
+  if (!target.ok) return { error: t(targetRefusal(target.reason)) };
 
   const sourcePhotos = await recipePhotoFiles(db, recipeId);
   if (sourcePhotos.length > 0) {
     const bytes = sourcePhotos.reduce((total, photo) => total + photo.bytes, 0);
     if ((await usedPhotoBytes(db, userId)) + bytes > USER_PHOTO_QUOTA_BYTES) {
-      return { error: COPY_NO_SPACE };
+      return { error: t(COPY_NO_SPACE) };
     }
     for (let i = 0; i < sourcePhotos.length; i++) {
       const limited = await rateLimit('upload', userKey(userId));
       if (!limited.ok) {
         return {
-          error: `That’s a lot of photos at once. Try again ${retryAfterText(limited.retryAfterSeconds)}.`,
+          error: t('rate.photos', { when: retryAfterText(limited.retryAfterSeconds, t) }),
         };
       }
     }
@@ -198,7 +202,7 @@ export async function copyRecipeAction(
       // A file that won't copy is most often one freed since it was read: a
       // recipe deleted (or no longer shared) meanwhile answers like a missing one.
       const now = await getRecipeForUser(db, userId, recipeId);
-      return { error: now && can(now.access.role, 'read') ? COPY_PHOTOS_FAILED : GONE };
+      return { error: t(now && can(now.access.role, 'read') ? COPY_PHOTOS_FAILED : GONE) };
     }
   }
 
@@ -247,11 +251,11 @@ export async function copyRecipeAction(
         .remove(copied.map((file) => file.url))
         .catch(() => {});
     }
-    if (error instanceof CopyRefused) return { error: copyRefusal(error.reason) };
+    if (error instanceof CopyRefused) return { error: t(copyRefusal(error.reason)) };
     // The target cookbook was deleted between the check and the write (the
     // only other foreign keys, `created_by` and the photos' owner, are the
     // signed-in caller).
-    if (isForeignKeyViolation(error)) return { error: TARGET_GONE };
+    if (isForeignKeyViolation(error)) return { error: t(TARGET_GONE) };
     throw error;
   }
   if (unused.length > 0) await getPhotoStorage().remove(unused);
@@ -262,10 +266,11 @@ export async function copyRecipeAction(
 
 export async function deleteRecipeAction(recipeId: string): Promise<{ error: string }> {
   const userId = await signedInUserId();
+  const t = await getT();
   const db = await getDb();
   const found = await getRecipeForUser(db, userId, recipeId);
-  if (!found) return { error: GONE };
-  if (!can(found.access.role, 'editRecipes')) return { error: NOT_EDITOR };
+  if (!found) return { error: t(GONE) };
+  if (!can(found.access.role, 'editRecipes')) return { error: t(NOT_EDITOR) };
 
   // The recipe's photos and its log entries' photos; rows cascade, files go after commit.
   const files = await db.transaction(async (tx) => {

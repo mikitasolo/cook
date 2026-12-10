@@ -6,10 +6,12 @@ import { setRecipeMarkAction } from '@/app/(app)/recipes/markActions';
 import { IconButton } from '@/components/ui/IconButton';
 import { useToast } from '@/components/ui/Toast';
 import type { RecipeMarkKind } from '@/db/schema';
+import { useT } from '@/lib/i18n/client';
+import type { MessageKey } from '@/lib/i18n/messages/en';
 
-const BUTTONS: { kind: RecipeMarkKind; icon: LucideIcon; label: string; done: string }[] = [
-  { kind: 'favorite', icon: Heart, label: 'Favorite', done: 'Added to favorites' },
-  { kind: 'want', icon: Bookmark, label: 'Want to cook', done: 'Saved to want to cook' },
+const BUTTONS: { kind: RecipeMarkKind; icon: LucideIcon; label: MessageKey; done: MessageKey }[] = [
+  { kind: 'favorite', icon: Heart, label: 'mark.favorite.toggle', done: 'mark.favorite.done' },
+  { kind: 'want', icon: Bookmark, label: 'mark.want', done: 'mark.want.done' },
 ];
 
 /**
@@ -27,6 +29,7 @@ export function RecipeMarks({
   // Kinds being saved: each mark saves on its own, one change at a time.
   const saving = useRef(new Set<RecipeMarkKind>());
   const { showToast } = useToast();
+  const t = useT();
 
   const setKind = (kind: RecipeMarkKind, on: boolean) =>
     setMarks((current) =>
@@ -37,7 +40,7 @@ export function RecipeMarks({
         : current.filter((k) => k !== kind)
     );
 
-  async function toggle(kind: RecipeMarkKind, done: string) {
+  async function toggle(kind: RecipeMarkKind, done: MessageKey) {
     // The button keeps focus instead of being disabled while it saves.
     if (saving.current.has(kind)) return;
     saving.current.add(kind);
@@ -50,25 +53,25 @@ export function RecipeMarks({
         showToast(result.error, { tone: 'error' });
       } else {
         setKind(kind, result.marks.includes(kind));
-        if (on) showToast(done);
+        if (on) showToast(t(done));
       }
     } catch {
       setKind(kind, !on);
-      showToast('Couldn’t save that. Check your connection and try again.', { tone: 'error' });
+      showToast(t('common.networkError'), { tone: 'error' });
     } finally {
       saving.current.delete(kind);
     }
   }
 
   return (
-    <div className="flex gap-2" role="group" aria-label="Your marks">
+    <div className="flex gap-2" role="group" aria-label={t('mark.group')}>
       {BUTTONS.map(({ kind, icon, label, done }) => {
         const on = marks.includes(kind);
         return (
           <IconButton
             key={kind}
             icon={icon}
-            label={label}
+            label={t(label)}
             variant="secondary"
             aria-pressed={on}
             onClick={() => void toggle(kind, done)}

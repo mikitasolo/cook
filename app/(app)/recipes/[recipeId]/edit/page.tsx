@@ -6,9 +6,12 @@ import { getDb } from '@/db/client';
 import { can } from '@/lib/access';
 import { recipePhotos } from '@/lib/photos/data';
 import { cookbookTags, getRecipeForUser } from '@/lib/recipes/data';
+import { getT } from '@/lib/i18n/server';
 import { requireUser } from '@/lib/session';
 
-export const metadata: Metadata = { title: 'Edit recipe' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getT())('form.editTitle') };
+}
 
 export default async function EditRecipePage({
   params,
@@ -16,6 +19,7 @@ export default async function EditRecipePage({
   params: Promise<{ recipeId: string }>;
 }) {
   const { recipeId } = await params;
+  const t = await getT();
   const user = await requireUser(`/recipes/${recipeId}/edit`);
   const found = await getRecipeForUser(await getDb(), user.id, recipeId);
   if (!found || !can(found.access.role, 'editRecipes')) notFound();
@@ -38,12 +42,12 @@ export default async function EditRecipePage({
   return (
     <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
       <p className="text-sm text-muted">{found.access.cookbook.name}</p>
-      <h1 className="mt-1 mb-8 text-3xl sm:text-4xl">Edit recipe</h1>
+      <h1 className="mt-1 mb-8 text-3xl sm:text-4xl">{t('form.editTitle')}</h1>
       <RecipeForm
         initial={draft}
         onSave={updateRecipeAction.bind(null, recipeId)}
         cancelHref={`/recipes/${recipeId}`}
-        submitLabel="Save changes"
+        submitLabel={t('form.saveChanges')}
         tagSuggestions={await cookbookTags(await getDb(), recipe.cookbookId)}
       />
     </main>

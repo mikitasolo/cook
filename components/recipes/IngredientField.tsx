@@ -4,6 +4,7 @@ import { useId, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import { Input } from '@/components/ui/Input';
 import { parseIngredientLine } from '@/lib/recipes/parseIngredients';
 import type { IngredientLine } from '@/lib/recipes/types';
+import { useT } from '@/lib/i18n/client';
 
 type Item = Extract<IngredientLine, { kind: 'item' }>;
 type Parts = Pick<Item, 'quantity' | 'unit' | 'name' | 'note'>;
@@ -57,6 +58,7 @@ export function IngredientField({
 }: IngredientFieldProps) {
   const [text, setText] = useState(() => composeIngredient(line));
   const readoutId = useId();
+  const t = useT();
   const showReadout = text.trim() !== '' && Boolean(line.quantity || line.unit || line.note);
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -74,10 +76,10 @@ export function IngredientField({
     <div>
       <Input
         data-line-id={line.id}
-        aria-label={`Ingredient ${index + 1}`}
+        aria-label={t('form.ingredientN', { n: index + 1 })}
         aria-invalid={error ? true : undefined}
         aria-describedby={showReadout ? readoutId : undefined}
-        placeholder={index === 0 ? 'e.g. 200 g flour, sifted' : undefined}
+        placeholder={index === 0 ? t('form.ingredientPlaceholder') : undefined}
         enterKeyHint="next"
         value={text}
         onChange={(e) => {

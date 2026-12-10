@@ -3,23 +3,20 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { Route } from 'next';
 import { Select } from '@/components/ui/Select';
+import { useT } from '@/lib/i18n/client';
 import type { RecipeSort } from '@/lib/recipes/data';
 
-const LABELS: Record<RecipeSort, string> = {
-  recent: 'Recently added',
-  name: 'Name',
-  cooked: 'Recently cooked',
-  rating: 'Rating',
-};
+const SORTS: RecipeSort[] = ['recent', 'name', 'cooked', 'rating'];
 
 /** Changes the cookbook's sort in the URL, keeping the tag filter. */
 export function SortSelect({ value }: { value: RecipeSort }) {
+  const t = useT();
   const router = useRouter();
   const params = useSearchParams();
   return (
     <div className="w-44">
       <Select
-        aria-label="Sort recipes"
+        aria-label={t('sort.label')}
         value={value}
         onChange={(event) => {
           const next = new URLSearchParams(params.toString());
@@ -32,9 +29,9 @@ export function SortSelect({ value }: { value: RecipeSort }) {
         }}
         className="h-10"
       >
-        {(Object.keys(LABELS) as RecipeSort[]).map((sort) => (
+        {SORTS.map((sort) => (
           <option key={sort} value={sort}>
-            {LABELS[sort]}
+            {t(`sort.${sort}`)}
           </option>
         ))}
       </Select>

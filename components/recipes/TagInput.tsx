@@ -5,6 +5,7 @@ import { useId, useState, type KeyboardEvent } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { fieldClassName } from '@/components/ui/fieldStyles';
 import { normalizeTag, TAG_LENGTH_MAX, TAG_MAX } from '@/lib/recipes/search';
+import { useT } from '@/lib/i18n/client';
 
 interface TagInputProps {
   value: string[];
@@ -21,6 +22,7 @@ interface TagInputProps {
 export function TagInput({ value, onChange, suggestions, error }: TagInputProps) {
   const [text, setText] = useState('');
   const id = useId();
+  const t = useT();
   const full = value.length >= TAG_MAX;
 
   const add = (raw: string) => {
@@ -44,10 +46,10 @@ export function TagInput({ value, onChange, suggestions, error }: TagInputProps)
   return (
     <div>
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
-        Tags
+        {t('recipe.tags')}
       </label>
       <p id={`${id}-help`} className="-mt-0.5 mb-2 text-sm text-muted">
-        Like “soup”, “quick” or “grandma”. Press Enter after each.
+        {t('tags.help')}
       </p>
       <div
         className={fieldClassName(
@@ -63,7 +65,7 @@ export function TagInput({ value, onChange, suggestions, error }: TagInputProps)
             {tag}
             <button
               type="button"
-              aria-label={`Remove tag ${tag}`}
+              aria-label={t('tags.remove', { tag })}
               onClick={() => onChange(value.filter((t) => t !== tag))}
               className="inline-flex size-6 items-center justify-center rounded-full hover:bg-accent/15"
             >
@@ -82,7 +84,7 @@ export function TagInput({ value, onChange, suggestions, error }: TagInputProps)
           onBlur={() => text.trim() && add(text)}
           disabled={full}
           maxLength={TAG_LENGTH_MAX}
-          placeholder={full ? `${TAG_MAX} tags is the most` : value.length ? '' : 'Add a tag'}
+          placeholder={full ? t('tags.full', { max: TAG_MAX }) : value.length ? '' : t('tags.add')}
           aria-describedby={`${id}-help${error ? ` ${id}-error` : ''}`}
           aria-invalid={error ? true : undefined}
           className="min-w-24 flex-1 bg-transparent py-1 text-base outline-hidden sm:text-sm"

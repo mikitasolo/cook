@@ -2,6 +2,7 @@ import { getDb } from '@/db/client';
 import { exportAccountData } from '@/lib/account';
 import { rateLimit, retryAfterText, userKey } from '@/lib/rateLimit';
 import { getCurrentUser } from '@/lib/session';
+import { getT } from '@/lib/i18n/server';
 
 /**
  * GET /account/export: the signed-in person's own data as a JSON download
@@ -10,15 +11,14 @@ import { getCurrentUser } from '@/lib/session';
  */
 export async function GET(): Promise<Response> {
   const user = await getCurrentUser();
-  if (!user) return text('Sign in to download your data.', 401);
+  const t = await getT();
+  if (!user) return text(t('account.err.export'), 401);
 
   const limited = await rateLimit('dataExport', userKey(user.id));
   if (!limited.ok) {
-    return text(
-      `You’ve downloaded your data a few times already. Try again ${retryAfterText(limited.retryAfterSeconds)}.`,
-      429,
-      { 'Retry-After': String(limited.retryAfterSeconds) }
-    );
+    return text(t('rate.export', { when: retryAfterText(limited.retryAfterSeconds, t) }), 429, {
+      'Retry-After': String(limited.retryAfterSeconds),
+    });
   }
 
   const now = new Date();

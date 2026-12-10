@@ -22,13 +22,14 @@ import {
 import { getPhotoStorage } from '@/lib/photos/storage';
 import { getRecipeForUser } from '@/lib/recipes/data';
 import { fieldErrors, type FieldErrors } from '@/lib/recipes/types';
+import { getT } from '@/lib/i18n/server';
 import { getCurrentUser } from '@/lib/session';
 
 export type CookLogResult = { ok: true } | { ok: false; error: string; fieldErrors?: FieldErrors };
 
-const GONE = "This isn't available any more.";
-const NOT_YOURS = 'You can only change your own entries.';
-const PHOTO_GONE = 'A photo couldn’t be added. Remove it and upload it again.';
+const GONE = 'cooklog.err.gone';
+const NOT_YOURS = 'cooklog.err.notYours';
+const PHOTO_GONE = 'err.photoGone';
 
 async function signedInUserId(): Promise<string> {
   const user = await getCurrentUser();
@@ -42,16 +43,17 @@ export async function addCookLogAction(
   input: CookLogInput
 ): Promise<CookLogResult> {
   const userId = await signedInUserId();
+  const t = await getT();
   const db = await getDb();
   const found = await getRecipeForUser(db, userId, recipeId);
-  if (!found || !can(found.access.role, 'log')) return { ok: false, error: GONE };
+  if (!found || !can(found.access.role, 'log')) return { ok: false, error: t(GONE) };
 
   const parsed = cookLogInputSchema().safeParse(input);
   if (!parsed.success)
     return {
       ok: false,
-      error: 'Check the highlighted fields.',
-      fieldErrors: fieldErrors(parsed.error),
+      error: t('cooklog.err.check'),
+      fieldErrors: fieldErrors(parsed.error, t.text),
     };
 
   const { photos, ...values } = parsed.data;
@@ -62,9 +64,9 @@ export async function addCookLogAction(
       await setLogPhotos(tx, { cookLogId: created.id, actorId: userId, photoIds: photos });
     });
   } catch (error) {
-    if (error instanceof PhotoNotAttachable) return { ok: false, error: PHOTO_GONE };
+    if (error instanceof PhotoNotAttachable) return { ok: false, error: t(PHOTO_GONE) };
     // The recipe was deleted after the check above (its delete holds the row lock).
-    if (isForeignKeyViolation(error)) return { ok: false, error: GONE };
+    if (isForeignKeyViolation(error)) return { ok: false, error: t(GONE) };
     throw error;
   }
   revalidatePath(`/recipes/${recipeId}`);
@@ -77,18 +79,20 @@ export async function updateCookLogAction(
   input: CookLogInput
 ): Promise<CookLogResult> {
   const userId = await signedInUserId();
+  const t = await getT();
   const db = await getDb();
   const log = await getCookLog(db, logId);
   const found = log && (await getRecipeForUser(db, userId, log.recipeId));
-  if (!log || !found) return { ok: false, error: GONE };
-  if (!canChangeLog(log, userId, found.access.role, 'edit')) return { ok: false, error: NOT_YOURS };
+  if (!log || !found) return { ok: false, error: t(GONE) };
+  if (!canChangeLog(log, userId, found.access.role, 'edit'))
+    return { ok: false, error: t(NOT_YOURS) };
 
   const parsed = cookLogInputSchema().safeParse(input);
   if (!parsed.success)
     return {
       ok: false,
-      error: 'Check the highlighted fields.',
-      fieldErrors: fieldErrors(parsed.error),
+      error: t('cooklog.err.check'),
+      fieldErrors: fieldErrors(parsed.error, t.text),
     };
 
   const { photos, ...values } = parsed.data;
@@ -101,10 +105,10 @@ export async function updateCookLogAction(
       return setLogPhotos(tx, { cookLogId: logId, actorId: userId, photoIds: photos });
     });
   } catch (error) {
-    if (error instanceof PhotoNotAttachable) return { ok: false, error: PHOTO_GONE };
+    if (error instanceof PhotoNotAttachable) return { ok: false, error: t(PHOTO_GONE) };
     throw error;
   }
-  if (dropped === null) return { ok: false, error: GONE };
+  if (dropped === null) return { ok: false, error: t(GONE) };
   // Free removed photos' files only once the save has committed.
   await getPhotoStorage().remove(dropped);
   revalidatePath(`/recipes/${log.recipeId}`);
@@ -114,12 +118,13 @@ export async function updateCookLogAction(
 
 export async function deleteCookLogAction(logId: string): Promise<CookLogResult> {
   const userId = await signedInUserId();
+  const t = await getT();
   const db = await getDb();
   const log = await getCookLog(db, logId);
   const found = log && (await getRecipeForUser(db, userId, log.recipeId));
-  if (!log || !found) return { ok: false, error: GONE };
+  if (!log || !found) return { ok: false, error: t(GONE) };
   if (!canChangeLog(log, userId, found.access.role, 'delete'))
-    return { ok: false, error: NOT_YOURS };
+    return { ok: false, error: t(NOT_YOURS) };
 
   const files = await db.transaction(async (tx) => {
     const urls = await lockPhotoUrlsOfLog(tx, logId);

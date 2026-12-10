@@ -39,6 +39,8 @@ export function formatCalendarDate(
   currentYear?: number,
   locale = 'en-GB'
 ): string {
+  // English dates read "9 Dec 2026" (day first), not the US order plain "en" gives.
+  if (locale === 'en') locale = 'en-GB';
   const [y, m, d] = date.split('-').map(Number);
   return new Intl.DateTimeFormat(locale, {
     day: 'numeric',

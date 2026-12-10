@@ -10,7 +10,9 @@ import { isDigestOn } from '@/lib/digest/data';
 import { getT } from '@/lib/i18n/server';
 import { requireUser } from '@/lib/session';
 
-export const metadata: Metadata = { title: 'Your account' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getT())('shell.yourAccount') };
+}
 
 export default async function AccountPage() {
   const user = await requireUser('/account');
@@ -23,24 +25,21 @@ export default async function AccountPage() {
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
-      <h1 className="text-3xl sm:text-4xl">Your account</h1>
-      <p className="mt-2 text-muted">Signed in as {user.name}</p>
+      <h1 className="text-3xl sm:text-4xl">{t('shell.yourAccount')}</h1>
+      <p className="mt-2 text-muted">{t('account.signedInAs', { name: user.name ?? '' })}</p>
 
       <section aria-labelledby="export-heading" className="mt-10">
         <h2 id="export-heading" className="text-xl">
-          Your data
+          {t('account.data')}
         </h2>
-        <p className="mt-2 text-muted">
-          A file with your cookbooks, their recipes and cook logs, and what you’ve added to
-          cookbooks shared with you. Photos are listed by link.
-        </p>
+        <p className="mt-2 text-muted">{t('account.dataBody')}</p>
         {/* A plain link: the route answers a file download. */}
         <a
           href="/account/export"
           className={buttonClassName({ variant: 'secondary', size: 'md', className: 'mt-4' })}
         >
           <Icon icon={Download} size="sm" />
-          Download your data
+          {t('account.download')}
         </a>
       </section>
 
@@ -54,11 +53,9 @@ export default async function AccountPage() {
 
       <section aria-labelledby="delete-heading" className="mt-10 border-t border-line pt-10">
         <h2 id="delete-heading" className="text-xl">
-          Delete account
+          {t('account.delete')}
         </h2>
-        <p className="mt-2 mb-4 text-muted">
-          Deletes your account and the cookbooks you own, for everyone they’re shared with.
-        </p>
+        <p className="mt-2 mb-4 text-muted">{t('account.deleteLead')}</p>
         <DeleteAccount ownedCookbooks={owned} />
       </section>
     </main>

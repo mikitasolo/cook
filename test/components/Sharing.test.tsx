@@ -74,7 +74,7 @@ describe('InviteLinks', () => {
       <InviteLinks
         cookbookId="c1"
         cookbookName="Family"
-        live={[{ id: 'l1', role: 'viewer', expiresIn: 'in 3 days' }]}
+        live={[{ id: 'l1', role: 'viewer', daysLeft: 3 }]}
       />
     );
     expect(screen.getByText('Can view · expires in 3 days')).toBeInTheDocument();

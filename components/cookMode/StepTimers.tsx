@@ -4,6 +4,7 @@ import { Timer } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { detectTimers, formatClock, type DetectedTimer } from '@/lib/recipes/cookMode';
+import { useT } from '@/lib/i18n/client';
 
 /** One-tap countdowns for the durations a step mentions ("simmer 20 minutes"). */
 export function StepTimers({ text }: { text: string }) {
@@ -21,6 +22,7 @@ export function StepTimers({ text }: { text: string }) {
 }
 
 function TimerButton({ timer }: { timer: DetectedTimer }) {
+  const t = useT();
   // The end time, so the countdown stays right if the tab was throttled.
   const [endsAt, setEndsAt] = useState<number | null>(null);
   const [now, setNow] = useState(0);
@@ -44,7 +46,7 @@ function TimerButton({ timer }: { timer: DetectedTimer }) {
           setEndsAt(Date.now() + timer.seconds * 1000);
         }}
       >
-        Start {timer.label} timer
+        {t('cookmode.timerStart', { label: timer.label })}
       </Button>
     );
   }
@@ -55,13 +57,13 @@ function TimerButton({ timer }: { timer: DetectedTimer }) {
     <div className="flex items-center gap-3">
       <p
         role="timer"
-        aria-label={`${timer.label} timer`}
+        aria-label={t('cookmode.timer', { label: timer.label })}
         className="font-serif text-3xl font-semibold tabular-nums"
       >
-        {finished ? "Time's up" : formatClock(left)}
+        {finished ? t('cookmode.timeUp') : formatClock(left)}
       </p>
       <Button variant="ghost" size="md" onClick={() => setEndsAt(null)}>
-        {finished ? 'Dismiss' : 'Cancel'}
+        {finished ? t('ui.dismiss') : t('common.cancel')}
       </Button>
     </div>
   );

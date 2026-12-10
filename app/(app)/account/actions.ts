@@ -10,6 +10,7 @@ import { setDigest } from '@/lib/digest/data';
 import { getLocale } from '@/lib/i18n/server';
 import { getPhotoStorage } from '@/lib/photos/storage';
 import { getCurrentUser } from '@/lib/session';
+import { getT } from '@/lib/i18n/server';
 
 export type DeleteAccountState = { error: string | null };
 
@@ -26,7 +27,7 @@ export async function deleteAccountAction(
   if (!user) redirect('/sign-in');
 
   if (!confirmsAccountDeletion(String(formData.get('confirmation') ?? ''))) {
-    return { error: `Type “${DELETE_ACCOUNT_PHRASE}” to confirm` };
+    return { error: (await getT())('account.typePhrase', { phrase: DELETE_ACCOUNT_PHRASE }) };
   }
 
   const deleted = await deleteAccount(await getDb(), user.id);

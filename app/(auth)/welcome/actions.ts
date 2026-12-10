@@ -7,6 +7,7 @@ import { getDb } from '@/db/client';
 import { users } from '@/db/schema';
 import { displayNameSchema } from '@/lib/displayName';
 import { safeNextPath } from '@/lib/safeRedirect';
+import { getT } from '@/lib/i18n/server';
 import { getCurrentUser } from '@/lib/session';
 
 export type WelcomeState = { error: string | null };
@@ -19,8 +20,9 @@ export async function saveDisplayName(
   const user = await getCurrentUser();
   if (!user) redirect('/sign-in');
 
+  const t = await getT();
   const parsed = displayNameSchema.safeParse(String(formData.get('name') ?? ''));
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Enter a name' };
+  if (!parsed.success) return { error: t.text(parsed.error.issues[0]?.message ?? 'Enter a name') };
 
   const db = await getDb();
   await db.update(users).set({ name: parsed.data }).where(eq(users.id, user.id));

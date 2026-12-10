@@ -10,13 +10,14 @@ import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { useToast } from '@/components/ui/Toast';
 import type { MemberRole } from '@/db/schema';
+import { useT } from '@/lib/i18n/client';
 import { roleLabel } from '@/lib/roleLabel';
 
 export interface LiveInviteView {
   id: string;
   role: MemberRole;
-  /** "in 13 days", computed on the server. */
-  expiresIn: string;
+  /** Whole days until it expires (0 is today), computed on the server. */
+  daysLeft: number;
 }
 
 /** Owner only: make an invite link, copy or share it once, see and revoke live ones. */
@@ -36,6 +37,7 @@ export function InviteLinks({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const { showToast } = useToast();
+  const t = useT();
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   const create = () =>
@@ -63,21 +65,19 @@ export function InviteLinks({
       className="rounded-xl border border-line bg-surface p-5 shadow-card sm:p-6"
     >
       <h2 id="invite-heading" className="text-xl">
-        Invite people
+        {t('invite.heading')}
       </h2>
-      <p className="mt-1 text-sm text-muted">
-        Make a link and send it in any chat. Anyone with it can join for 14 days.
-      </p>
+      <p className="mt-1 text-sm text-muted">{t('invite.lead')}</p>
 
       <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
-        <Field label="They can" className="sm:w-56">
+        <Field label={t('invite.theyCan')} className="sm:w-56">
           <Select value={role} onChange={(e) => setRole(e.target.value as MemberRole)}>
-            <option value="viewer">View recipes and log cooks</option>
-            <option value="editor">Also add and edit recipes</option>
+            <option value="viewer">{t('invite.role.viewer')}</option>
+            <option value="editor">{t('invite.role.editor')}</option>
           </Select>
         </Field>
         <Button icon={Link2} pending={pending} onClick={create}>
-          {pending ? 'Making link…' : 'Make invite link'}
+          {pending ? t('invite.making') : t('invite.make')}
         </Button>
       </div>
       {error && (
@@ -88,7 +88,7 @@ export function InviteLinks({
 
       {link && (
         <div className="mt-5 rounded-lg bg-accent-soft/60 p-4">
-          <Field label="Your invite link" help="Copy it now: for safety it isn’t shown again.">
+          <Field label={t('invite.yourLink')} help={t('invite.linkHelp')}>
             <Input
               ref={linkField}
               readOnly
@@ -99,7 +99,7 @@ export function InviteLinks({
           </Field>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button size="md" variant="secondary" icon={copied ? Check : Copy} onClick={copy}>
-              {copied ? 'Copied' : 'Copy link'}
+              {copied ? t('invite.copied') : t('invite.copy')}
             </Button>
             {canShare && (
               <Button
@@ -108,11 +108,11 @@ export function InviteLinks({
                 icon={Share2}
                 onClick={() =>
                   navigator
-                    .share({ title: `Join “${cookbookName}” on Cook`, url: link })
+                    .share({ title: t('invite.shareTitle', { name: cookbookName }), url: link })
                     .catch(() => {})
                 }
               >
-                Share
+                {t('cookbook.share')}
               </Button>
             )}
           </div>
@@ -121,13 +121,21 @@ export function InviteLinks({
 
       {live.length > 0 && (
         <div className="mt-6">
-          <h3 className="text-sm font-semibold">Live links</h3>
+          <h3 className="text-sm font-semibold">{t('invite.live')}</h3>
           <ul className="mt-2 divide-y divide-line">
             {live.map((invite) => (
               <li key={invite.id} className="flex items-center justify-between gap-3 py-2.5">
                 <span className="flex items-center gap-2 text-sm">
                   <Icon icon={Link2} size="sm" className="text-muted" />
-                  {roleLabel(invite.role)} · expires {invite.expiresIn}
+                  {t('invite.expires', {
+                    role: roleLabel(invite.role, t),
+                    when:
+                      invite.daysLeft <= 0
+                        ? t('invite.when.today')
+                        : invite.daysLeft === 1
+                          ? t('invite.when.tomorrow')
+                          : t('invite.when.days', { count: invite.daysLeft }),
+                  })}
                 </span>
                 <Button
                   size="sm"
@@ -135,13 +143,13 @@ export function InviteLinks({
                   onClick={() =>
                     startTransition(async () => {
                       const result = await revokeInviteAction(cookbookId, invite.id);
-                      showToast(result.ok ? 'Link turned off' : result.error, {
+                      showToast(result.ok ? t('invite.off') : result.error, {
                         tone: result.ok ? 'success' : 'error',
                       });
                     })
                   }
                 >
-                  Turn off
+                  {t('invite.turnOff')}
                 </Button>
               </li>
             ))}

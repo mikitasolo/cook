@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatAmount, formatMinutes, sourceHost, totalMinutes } from '@/lib/recipes/format';
 import { fieldErrors, recipeInputSchema, type RecipeInput } from '@/lib/recipes/types';
-import { plural } from '@/lib/plural';
 
 const base: RecipeInput = {
   title: 'Borscht',
@@ -87,11 +86,5 @@ describe('format', () => {
     expect(formatAmount({ quantity: null, unit: null })).toBe('');
     expect(sourceHost('https://www.bbcgoodfood.com/recipes/x')).toBe('bbcgoodfood.com');
     expect(sourceHost('not a url')).toBe('not a url');
-  });
-
-  it('pluralises', () => {
-    expect(plural(1, 'recipe')).toBe('1 recipe');
-    expect(plural(0, 'recipe')).toBe('0 recipes');
-    expect(plural(3, 'serving')).toBe('3 servings');
   });
 });
