@@ -43,6 +43,14 @@ describe('parseIngredientLine', () => {
     ['1/2-1 tsp chili', { quantity: '1/2-1', unit: 'tsp', name: 'chili', note: null }],
     ['1-1,5 л воды', { quantity: '1-1,5', unit: 'л', name: 'воды', note: null }],
     ['2 to 3 cloves garlic', { quantity: '2 to 3', unit: 'cloves', name: 'garlic', note: null }],
+    [
+      '2 до 3 зубчиков чеснока',
+      { quantity: '2 до 3', unit: 'зубчиков', name: 'чеснока', note: null },
+    ],
+    ['~200 g flour', { quantity: '~200', unit: 'g', name: 'flour', note: null }],
+    ['½-1 tsp chili', { quantity: '½-1', unit: 'tsp', name: 'chili', note: null }],
+    ['1½–2 cups milk', { quantity: '1½–2', unit: 'cups', name: 'milk', note: null }],
+    ['1/2/3 cups x', { quantity: null, unit: null, name: '1/2/3 cups x', note: null }],
     ['0,5 л молока', { quantity: '0,5', unit: 'л', name: 'молока', note: null }],
   ])('reads fractions and ranges: %s', (line, expected) => {
     expect(parseIngredientLine(line)).toEqual(expected);
