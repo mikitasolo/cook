@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Logo } from '@/components/Logo';
-import { Search, ShoppingBasket } from 'lucide-react';
+import { CalendarDays, Search, ShoppingBasket } from 'lucide-react';
 import { Icon } from '@/components/ui/Icon';
 import { getT } from '@/lib/i18n/server';
 import { AccountMenu } from './AccountMenu';
@@ -21,6 +21,14 @@ export async function AppHeader({ name }: { name: string }) {
             className="inline-flex size-10 items-center justify-center rounded-full text-ink hover:bg-surface-2"
           >
             <Icon icon={Search} size="md" />
+          </Link>
+          <Link
+            href="/plan"
+            aria-label={t('shell.mealPlan')}
+            title={t('shell.mealPlan')}
+            className="inline-flex size-10 items-center justify-center rounded-full text-ink hover:bg-surface-2"
+          >
+            <Icon icon={CalendarDays} size="md" />
           </Link>
           <Link
             href="/shopping-list"

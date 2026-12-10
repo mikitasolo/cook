@@ -2,6 +2,7 @@ export * from './auth';
 export * from './cookLogs';
 export * from './cookbooks';
 export * from './invites';
+export * from './mealPlan';
 export * from './photos';
 export * from './recipeMarks';
 export * from './recipes';

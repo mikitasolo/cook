@@ -32,7 +32,7 @@ async function expectNoSeriousViolations(page: Page) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`signed-in home, the account page, a cookbook, the recipe form and a recipe have no serious accessibility violations (${theme})`, async ({
+  test(`signed-in home, the account page, a cookbook, the recipe form and a recipe and the meal plan have no serious accessibility violations (${theme})`, async ({
     page,
   }) => {
     await page.addInitScript((value) => localStorage.setItem('cook-theme', value), theme);
@@ -66,6 +66,19 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Add to shopping list' }).click();
     await page.getByRole('link', { name: 'Shopping list' }).click();
     await page.getByRole('checkbox', { name: /water/ }).check();
+    await expectNoSeriousViolations(page);
+    // The meal plan, with a recipe on it, and its add dialog.
+    await page.goBack();
+    await page.getByRole('button', { name: 'Add to plan' }).click();
+    await page.getByRole('dialog', { name: 'Add to your meal plan' }).waitFor();
+    await expectNoSeriousViolations(page);
+    await page
+      .getByRole('dialog', { name: 'Add to your meal plan' })
+      .getByRole('button', { name: 'Add to plan' })
+      .click();
+    await page.getByText('Added to your plan').waitFor();
+    await page.getByRole('link', { name: 'Meal plan' }).click();
+    await page.getByRole('link', { name: 'Tea' }).waitFor();
     await expectNoSeriousViolations(page);
   });
 }
