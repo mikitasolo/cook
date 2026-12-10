@@ -215,6 +215,45 @@ describe('NewRecipe import with the page’s photo', () => {
     expect(released()).toEqual(['/api/photos/ph1']);
   });
 
+  it('hands back photos uploaded by hand too when another import replaces the form', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? new Response(JSON.stringify(photo('mine')), { status: 201 })
+        : new Response(null, { status: 204 })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const importRecipe = vi
+      .fn<(url: string) => Promise<ImportRecipeResult>>()
+      .mockResolvedValueOnce({ ...imported, photo: photo('ph1') })
+      .mockResolvedValueOnce({ ...imported, photo: null });
+    render(
+      <ToastProvider>
+        <NewRecipe
+          importRecipe={importRecipe}
+          onSave={vi.fn()}
+          cancelHref="/cookbooks/c1"
+          tagSuggestions={[]}
+        />
+      </ToastProvider>
+    );
+    const user = userEvent.setup();
+    await importOnce(user);
+    await user.upload(
+      screen.getByLabelText('Add photos'),
+      new File(['x'], 'dish.jpg', { type: 'image/jpeg' })
+    );
+    expect(await screen.findByAltText('Photo 2')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Import from a web page'), 'https://blog.example/c');
+    await user.click(screen.getByRole('button', { name: 'Import' }));
+    await screen.findByText(/Filled in from blog\.example\./);
+    expect(screen.queryByAltText('Cover photo')).not.toBeInTheDocument();
+    const released = fetchMock.mock.calls
+      .filter(([, init]) => init?.method === 'DELETE')
+      .map(([url]) => url)
+      .sort();
+    expect(released).toEqual(['/api/photos/mine', '/api/photos/ph1']);
+  });
+
   it('fills the form without a photo, and says so, when the photo didn’t come', async () => {
     const note = 'The page’s photo couldn’t be brought over. You can add one below.';
     const { user } = setup({ ...imported, photoNote: note });

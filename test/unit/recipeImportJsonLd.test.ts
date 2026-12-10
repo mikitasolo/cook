@@ -152,6 +152,28 @@ describe('recipeImageUrl', () => {
     ).toBe('https://cdn.example/first.jpg');
   });
 
+  it('follows an @id reference to an ImageObject elsewhere in the graph', () => {
+    const html = `<script type="application/ld+json">${JSON.stringify({
+      '@graph': [
+        { '@type': 'Recipe', name: 'Plov', image: { '@id': 'https://site.example/#primaryimage' } },
+        {
+          '@type': 'ImageObject',
+          '@id': 'https://site.example/#primaryimage',
+          url: 'https://site.example/plov.jpg',
+        },
+      ],
+    })}</script>`;
+    expect(recipePageFromHtml(html, 'https://site.example/plov')?.imageUrl).toBe(
+      'https://site.example/plov.jpg'
+    );
+  });
+
+  it('reads an entity-encoded address the same as a string or an ImageObject', () => {
+    const encoded = 'https://cdn.example/x.jpg?w=1200&amp;h=800';
+    expect(recipeImageUrl(encoded, PAGE)).toBe('https://cdn.example/x.jpg?w=1200&h=800');
+    expect(recipeImageUrl({ url: encoded }, PAGE)).toBe('https://cdn.example/x.jpg?w=1200&h=800');
+  });
+
   it('resolves a relative address against the page', () => {
     expect(recipeImageUrl('/img/borscht.jpg', PAGE)).toBe('https://blog.example/img/borscht.jpg');
   });

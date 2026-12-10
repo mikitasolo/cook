@@ -9,6 +9,9 @@ import { cookbookTags } from '@/lib/recipes/data';
 import { requireUser } from '@/lib/session';
 
 export const metadata: Metadata = { title: 'New recipe' };
+// The import action runs here: a page fetch and a photo fetch (10 s deadline
+// each) and a sharp re-encode, so it gets the upload route's time.
+export const maxDuration = 30;
 
 export default async function NewRecipePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

@@ -27,15 +27,18 @@ export function NewRecipe({ importRecipe, onSave, cancelHref, tagSuggestions }: 
   const [initial, setInitial] = useState<RecipeDraft>(EMPTY_DRAFT);
   // A new key remounts the form with the imported draft as its starting point.
   const [formKey, setFormKey] = useState(0);
+  // The form's unsaved uploads: an import's photo, and any added since.
+  const [fresh, setFresh] = useState(() => new Set<string>());
 
   return (
     <div className="space-y-10">
       <ImportFromWeb
         importRecipe={importRecipe}
         onImported={(recipe, photo) => {
-          // Another import replaces the form: the last import's photo goes back
-          // (a no-op if it was already removed).
-          initial.photos.forEach((previous) => releaseUpload(previous.id));
+          // Another import replaces the form: its unsaved uploads go back (a
+          // no-op for one already removed).
+          fresh.forEach(releaseUpload);
+          setFresh(new Set(photo ? [photo.id] : []));
           setInitial({ ...EMPTY_DRAFT, ...recipe, photos: photo ? [photo] : [] });
           setFormKey((key) => key + 1);
         }}
@@ -48,7 +51,7 @@ export function NewRecipe({ importRecipe, onSave, cancelHref, tagSuggestions }: 
         submitLabel="Save recipe"
         tagSuggestions={tagSuggestions}
         startDirty={formKey > 0}
-        freshPhotoIds={initial.photos.map((photo) => photo.id)}
+        fresh={fresh}
       />
     </div>
   );

@@ -118,9 +118,27 @@ export function recipePageFromHtml(
     const node = findRecipeNode(block);
     if (!node) continue;
     const recipe = recipeFromNode(node, sourceUrl, makeId);
-    if (recipe) return { recipe, imageUrl: recipeImageUrl(node.image, sourceUrl) };
+    if (recipe) {
+      return { recipe, imageUrl: recipeImageUrl(node.image, sourceUrl, graphNodes(block)) };
+    }
   }
   return null;
+}
+
+/** The block's nodes by `@id` (top level, a list, or `@graph`), for `image` references. */
+function graphNodes(block: Json): Map<string, JsonObject> {
+  const byId = new Map<string, JsonObject>();
+  const top = Array.isArray(block) ? block : [block];
+  for (const item of top) {
+    const nodes =
+      isObject(item) && Array.isArray(item['@graph']) ? [item, ...item['@graph']] : [item];
+    for (const node of nodes) {
+      if (isObject(node) && typeof node['@id'] === 'string' && !byId.has(node['@id'])) {
+        byId.set(node['@id'], node);
+      }
+    }
+  }
+  return byId;
 }
 
 /** Image entries looked at; real pages list one to a handful. */
@@ -129,20 +147,31 @@ const MAX_IMAGES = 20;
 /**
  * The recipe's photo from its `image`: a URL, an `ImageObject` (`url` or
  * `contentUrl`, maybe `width` and `height`), or a list of either. The largest
- * listed by its stated size, else the first. Relative addresses resolve against
- * the page; only https ones count (the fetch guard checks the rest).
+ * listed by its stated size, else the first. An `{ "@id": … }` reference is
+ * looked up in the block's other nodes (`graph`; Yoast-style pages do this).
+ * Relative addresses resolve against the page; only https ones count (the
+ * fetch guard checks the rest).
  */
-export function recipeImageUrl(value: Json | undefined, pageUrl: string): string | null {
+export function recipeImageUrl(
+  value: Json | undefined,
+  pageUrl: string,
+  graph: Map<string, JsonObject> = new Map()
+): string | null {
   const candidates: { url: string; area: number }[] = [];
-  const add = (item: Json | undefined) => {
+  const add = (entry: Json | undefined) => {
     if (candidates.length >= MAX_IMAGES) return;
-    let raw: Json | undefined = item;
+    let item = entry;
+    if (isObject(item) && !item.url && !item.contentUrl && typeof item['@id'] === 'string') {
+      item = graph.get(item['@id']) ?? item;
+    }
+    let raw = '';
     let area = 0;
-    if (isObject(item)) {
+    if (typeof item === 'string') raw = firstText(item);
+    else if (isObject(item)) {
       raw = firstText(item.url) || firstText(item.contentUrl);
       area = dimension(item.width) * dimension(item.height);
     }
-    if (typeof raw !== 'string' || !raw.trim()) return;
+    if (!raw) return;
     let url: URL;
     try {
       url = new URL(raw.trim(), pageUrl);
