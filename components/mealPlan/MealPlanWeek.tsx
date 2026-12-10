@@ -128,7 +128,8 @@ export function MealPlanWeek({
           size="md"
           icon={ShoppingBasket}
           onClick={addWeekToList}
-          className="mb-6"
+          // A long label wraps inside the screen instead of running past its edge.
+          className="mb-6 h-auto min-h-10 max-w-full py-2 text-left whitespace-normal [&_svg]:shrink-0"
         >
           {t('plan.addWeekToList')}
         </Button>

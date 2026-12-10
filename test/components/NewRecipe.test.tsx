@@ -79,7 +79,7 @@ describe('NewRecipe import', () => {
 
     expect(importRecipe).toHaveBeenCalledWith('https://blog.example/borscht');
     expect(await screen.findByDisplayValue('Borscht')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('1½')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('1½ tbsp sugar')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Simmer.')).toBeInTheDocument();
     expect(
       screen.getByText('Filled in from blog.example. Check everything before you save.')

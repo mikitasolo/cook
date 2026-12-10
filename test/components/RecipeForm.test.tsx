@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components/ui/Toast';
@@ -52,6 +52,121 @@ function setup(initial: RecipeDraft = EMPTY_DRAFT) {
 }
 
 describe('RecipeForm', () => {
+  describe('one line per ingredient', () => {
+    const savedIngredients = async (
+      user: ReturnType<typeof userEvent.setup>,
+      onSave: ReturnType<typeof setup>['onSave']
+    ) => {
+      await user.click(screen.getByRole('button', { name: 'Save recipe' }));
+      return onSave.mock.calls[0][0].ingredients;
+    };
+
+    it('starts with a few blank lines and no part fields', () => {
+      setup();
+      expect(screen.getAllByRole('textbox', { name: /^Ingredient \d$/ })).toHaveLength(3);
+      expect(screen.queryByRole('textbox', { name: /^Quantity/ })).not.toBeInTheDocument();
+    });
+
+    it('parses a line into its parts and shows how it was understood once you leave it', async () => {
+      const { onSave, user } = setup();
+      const field = screen.getByRole('textbox', { name: 'Ingredient 1' });
+      await user.type(field, '2 tbsp sugar, sifted');
+      expect(screen.queryByText('2 tbsp · sugar · sifted')).not.toBeInTheDocument();
+      await user.tab();
+      expect(screen.getByText('2 tbsp · sugar · sifted')).toBeInTheDocument();
+      expect(field).toHaveAccessibleDescription('2 tbsp · sugar · sifted');
+      expect(await savedIngredients(user, onSave)).toMatchObject([
+        { quantity: '2', unit: 'tbsp', name: 'sugar', note: 'sifted' },
+      ]);
+    });
+
+    it('Enter adds the next line and moves there; on an empty line it adds nothing', async () => {
+      const { user } = setup();
+      const lines = () => screen.getAllByRole('textbox', { name: /^Ingredient \d+$/ });
+      await user.type(lines()[0], 'flour{enter}');
+      expect(lines()).toHaveLength(4);
+      await waitFor(() => expect(lines()[1]).toHaveFocus());
+      await user.keyboard('{enter}');
+      expect(lines()).toHaveLength(4);
+    });
+
+    it('Backspace on an empty line removes it and goes back to the line before', async () => {
+      const { user } = setup();
+      const lines = () => screen.getAllByRole('textbox', { name: /^Ingredient \d+$/ });
+      await user.type(lines()[0], 'flour');
+      await user.click(lines()[1]);
+      await user.keyboard('{backspace}');
+      expect(lines()).toHaveLength(2);
+      await waitFor(() => expect(lines()[0]).toHaveFocus());
+      // regression guard: text isn't lost by deleting a character from a filled line
+      await user.keyboard('{backspace}');
+      expect(lines()).toHaveLength(2);
+      expect(lines()[0]).toHaveValue('flou');
+    });
+
+    it('keeps the last line when Backspace is pressed in it', async () => {
+      const { user } = setup({
+        ...EMPTY_DRAFT,
+        ingredients: [{ kind: 'item', id: 'a', quantity: null, unit: null, name: '', note: null }],
+      });
+      await user.click(screen.getByRole('textbox', { name: 'Ingredient 1' }));
+      await user.keyboard('{backspace}');
+      expect(screen.getByRole('textbox', { name: 'Ingredient 1' })).toBeInTheDocument();
+    });
+
+    it('edits parts from the row menu and comes back without losing text', async () => {
+      const { onSave, user } = setup({
+        ...EMPTY_DRAFT,
+        ingredients: [
+          { kind: 'item', id: 'a', quantity: '250', unit: 'г', name: 'творог', note: 'свежий' },
+        ],
+      });
+      expect(screen.getByRole('textbox', { name: 'Ingredient 1' })).toHaveValue(
+        '250 г творог, свежий'
+      );
+      await user.click(screen.getByRole('button', { name: 'Ingredient 1 actions' }));
+      await user.click(screen.getByRole('menuitem', { name: 'Edit parts' }));
+      expect(screen.getByRole('textbox', { name: 'Quantity, ingredient 1' })).toHaveValue('250');
+      expect(screen.getByRole('textbox', { name: 'Unit, ingredient 1' })).toHaveValue('г');
+      expect(screen.getByRole('textbox', { name: 'Ingredient 1' })).toHaveValue('творог');
+      expect(screen.getByRole('textbox', { name: 'Note, ingredient 1' })).toHaveValue('свежий');
+      await user.clear(screen.getByRole('textbox', { name: 'Quantity, ingredient 1' }));
+      await user.type(screen.getByRole('textbox', { name: 'Quantity, ingredient 1' }), '500');
+      await user.click(screen.getByRole('button', { name: 'Done editing parts' }));
+      expect(screen.getByRole('textbox', { name: 'Ingredient 1' })).toHaveValue(
+        '500 г творог, свежий'
+      );
+      expect(await savedIngredients(user, onSave)).toMatchObject([
+        { quantity: '500', unit: 'г', name: 'творог', note: 'свежий' },
+      ]);
+    });
+
+    it('never re-splits stored parts it was not asked to edit', async () => {
+      // regression: a name holding a comma would turn into name + note if re-parsed on load.
+      const { onSave, user } = setup({
+        ...EMPTY_DRAFT,
+        ingredients: [
+          { kind: 'item', id: 'a', quantity: null, unit: null, name: 'salt, pepper', note: null },
+        ],
+      });
+      expect(await savedIngredients(user, onSave)).toMatchObject([
+        { name: 'salt, pepper', note: null },
+      ]);
+    });
+  });
+
+  describe('steps', () => {
+    it('Enter starts the next step and Backspace on an empty one removes it', async () => {
+      const { user } = setup();
+      await user.type(screen.getByRole('textbox', { name: 'Step 1' }), 'Mix.{enter}');
+      expect(screen.getByRole('textbox', { name: 'Step 2' })).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole('textbox', { name: 'Step 2' })).toHaveFocus());
+      await user.keyboard('{backspace}');
+      expect(screen.queryByRole('textbox', { name: 'Step 2' })).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.getByRole('textbox', { name: 'Step 1' })).toHaveFocus());
+    });
+  });
+
   it('saves what was typed, dropping blank rows', async () => {
     const { onSave, user } = setup();
     await user.type(screen.getByRole('textbox', { name: 'Recipe name' }), 'Pancakes');
@@ -70,9 +185,8 @@ describe('RecipeForm', () => {
     fireEvent.paste(screen.getByRole('textbox', { name: 'Ingredient 1' }), {
       clipboardData: { getData: () => '200 g flour\n2 eggs, beaten\nFor the top:\nsugar' },
     });
-    expect(screen.getByRole('textbox', { name: 'Ingredient 1' })).toHaveValue('flour');
-    expect(screen.getByRole('textbox', { name: 'Unit, ingredient 1' })).toHaveValue('g');
-    expect(screen.getByRole('textbox', { name: 'Note, ingredient 2' })).toHaveValue('beaten');
+    expect(screen.getByRole('textbox', { name: 'Ingredient 1' })).toHaveValue('200 g flour');
+    expect(screen.getByRole('textbox', { name: 'Ingredient 2' })).toHaveValue('2 eggs, beaten');
     expect(screen.getByRole('textbox', { name: 'Section title, line 3' })).toHaveValue(
       'For the top'
     );

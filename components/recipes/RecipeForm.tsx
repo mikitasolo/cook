@@ -1,6 +1,6 @@
 'use client';
 
-import { ClipboardPaste, Heading2, Plus } from 'lucide-react';
+import { ClipboardPaste, Heading2, Pencil, Plus } from 'lucide-react';
 import Link from 'next/link';
 import type { Route } from 'next';
 import { useEffect, useMemo, useRef, useState, useTransition, type ClipboardEvent } from 'react';
@@ -10,6 +10,7 @@ import { Field } from '@/components/ui/Field';
 import { Input, Textarea } from '@/components/ui/Input';
 import { parseIngredientBlock, parseStepBlock } from '@/lib/recipes/parseIngredients';
 import { LIMITS, type FieldErrors, type IngredientLine, type StepLine } from '@/lib/recipes/types';
+import { IngredientField } from './IngredientField';
 import { LineList } from './LineList';
 import { useLeaveGuard } from './useLeaveGuard';
 import { PhotosEditor, releaseUpload } from './PhotosEditor';
@@ -85,13 +86,17 @@ export function RecipeForm({
 }: RecipeFormProps) {
   const [draft, setDraft] = useState<RecipeDraft>(() => ({
     ...initial,
-    ingredients: initial.ingredients.length ? initial.ingredients : [blankIngredient()],
+    ingredients: initial.ingredients.length
+      ? initial.ingredients
+      : [blankIngredient(), blankIngredient(), blankIngredient()],
     steps: initial.steps.length ? initial.steps : [blankStep()],
   }));
   const [startingPoint] = useState(() => JSON.stringify(draft));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // Ingredient lines whose quantity / unit / name / note are shown as separate fields.
+  const [editingParts, setEditingParts] = useState<Set<string>>(new Set());
   const [pasteTarget, setPasteTarget] = useState<'ingredients' | 'steps' | null>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
   // Photos uploaded in this form and not saved yet: handed back if let go.
@@ -131,6 +136,45 @@ export function RecipeForm({
       'steps',
       draft.steps.map((line, i) => (i === index ? ({ ...line, ...patch } as StepLine) : line))
     );
+
+  const toggleParts = (id: string, on: boolean) =>
+    setEditingParts((current) => {
+      const next = new Set(current);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
+  /** Moves the cursor into a line's field once React has drawn it. */
+  const focusLine = (id: string | undefined) => {
+    if (!id) return;
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>(`[data-line-id="${id}"]`)?.focus()
+    );
+  };
+
+  /** Enter in a line adds the next one right below it. */
+  const addAfter = <T extends { id: string }>(
+    lines: T[],
+    index: number,
+    blank: () => T,
+    commit: (lines: T[]) => void
+  ) => {
+    const line = blank();
+    commit([...lines.slice(0, index + 1), line, ...lines.slice(index + 1)]);
+    focusLine(line.id);
+  };
+
+  /** Backspace in an empty line removes it and lands on the line before (or after). */
+  const removeEmpty = <T extends { id: string }>(
+    lines: T[],
+    index: number,
+    commit: (lines: T[]) => void
+  ) => {
+    if (lines.length <= 1) return;
+    commit(lines.filter((_, i) => i !== index));
+    focusLine((lines[index - 1] ?? lines[index + 1]).id);
+  };
 
   /** Pasting several lines into one ingredient field spreads them over new lines. */
   const pasteIntoIngredient = (index: number) => (event: ClipboardEvent<HTMLInputElement>) => {
@@ -292,6 +336,19 @@ export function RecipeForm({
               ? `Section “${line.title || 'untitled'}”`
               : `Ingredient ${i + 1}`
           }
+          extraEntries={(line) =>
+            line.kind === 'item' && !editingParts.has(line.id)
+              ? [
+                  {
+                    kind: 'item',
+                    label: 'Edit parts',
+                    icon: Pencil,
+                    onSelect: () => toggleParts(line.id, true),
+                  },
+                  { kind: 'separator' },
+                ]
+              : []
+          }
           renderLine={(line, i) =>
             line.kind === 'section' ? (
               <SectionInput
@@ -300,38 +357,53 @@ export function RecipeForm({
                 error={errors[`ingredients.${i}.title`]}
                 onChange={(title) => updateIngredient(i, { title })}
               />
-            ) : (
-              <div className="grid grid-cols-[4.5rem_5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[4.5rem_5.5rem_minmax(0,1fr)_minmax(0,0.8fr)]">
-                <Input
-                  aria-label={`Quantity, ingredient ${i + 1}`}
-                  placeholder={i === 0 ? '200' : undefined}
-                  value={line.quantity ?? ''}
-                  onChange={(e) => updateIngredient(i, { quantity: e.target.value })}
-                  onPaste={pasteIntoIngredient(i)}
-                />
-                <Input
-                  aria-label={`Unit, ingredient ${i + 1}`}
-                  placeholder={i === 0 ? 'g' : undefined}
-                  value={line.unit ?? ''}
-                  onChange={(e) => updateIngredient(i, { unit: e.target.value })}
-                />
-                <Input
-                  aria-label={`Ingredient ${i + 1}`}
-                  aria-invalid={errors[`ingredients.${i}.name`] ? true : undefined}
-                  placeholder={i === 0 ? 'flour' : undefined}
-                  value={line.name}
-                  onChange={(e) => updateIngredient(i, { name: e.target.value })}
-                  onPaste={pasteIntoIngredient(i)}
-                  className={errors[`ingredients.${i}.name`] ? 'border-danger' : undefined}
-                />
-                <Input
-                  aria-label={`Note, ingredient ${i + 1}`}
-                  placeholder={i === 0 ? 'note, e.g. sifted' : 'note'}
-                  value={line.note ?? ''}
-                  onChange={(e) => updateIngredient(i, { note: e.target.value })}
-                  className="col-span-3 sm:col-span-1"
-                />
+            ) : editingParts.has(line.id) ? (
+              <div className="space-y-2">
+                <div className="grid grid-cols-[4.5rem_5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[4.5rem_5.5rem_minmax(0,1fr)_minmax(0,0.8fr)]">
+                  <Input
+                    aria-label={`Quantity, ingredient ${i + 1}`}
+                    value={line.quantity ?? ''}
+                    onChange={(e) => updateIngredient(i, { quantity: e.target.value })}
+                  />
+                  <Input
+                    aria-label={`Unit, ingredient ${i + 1}`}
+                    value={line.unit ?? ''}
+                    onChange={(e) => updateIngredient(i, { unit: e.target.value })}
+                  />
+                  <Input
+                    data-line-id={line.id}
+                    aria-label={`Ingredient ${i + 1}`}
+                    aria-invalid={errors[`ingredients.${i}.name`] ? true : undefined}
+                    value={line.name}
+                    onChange={(e) => updateIngredient(i, { name: e.target.value })}
+                    className={errors[`ingredients.${i}.name`] ? 'border-danger' : undefined}
+                  />
+                  <Input
+                    aria-label={`Note, ingredient ${i + 1}`}
+                    placeholder="note"
+                    value={line.note ?? ''}
+                    onChange={(e) => updateIngredient(i, { note: e.target.value })}
+                    className="col-span-3 sm:col-span-1"
+                  />
+                </div>
+                <Button variant="ghost" size="sm" onClick={() => toggleParts(line.id, false)}>
+                  Done editing parts
+                </Button>
               </div>
+            ) : (
+              <IngredientField
+                line={line}
+                index={i}
+                error={errors[`ingredients.${i}.name`]}
+                onChange={(patch) => updateIngredient(i, patch)}
+                onPaste={pasteIntoIngredient(i)}
+                onEnter={() =>
+                  addAfter(draft.ingredients, i, blankIngredient, (l) => set('ingredients', l))
+                }
+                onBackspaceEmpty={() =>
+                  removeEmpty(draft.ingredients, i, (l) => set('ingredients', l))
+                }
+              />
             )
           }
         />
@@ -403,13 +475,27 @@ export function RecipeForm({
                   {stepNumber}
                 </span>
                 <Textarea
+                  data-line-id={line.id}
                   aria-label={`Step ${stepNumber}`}
                   value={line.text}
                   onChange={(e) => updateStep(i, { text: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing) return;
+                    // Enter starts the next step (Shift+Enter breaks a line inside this one).
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      if (line.text.trim())
+                        addAfter(draft.steps, i, blankStep, (l) => set('steps', l));
+                    } else if (e.key === 'Backspace' && line.text === '') {
+                      e.preventDefault();
+                      removeEmpty(draft.steps, i, (l) => set('steps', l));
+                    }
+                  }}
                   maxLength={LIMITS.stepText}
-                  rows={2}
+                  rows={1}
+                  enterKeyHint="next"
                   placeholder={stepNumber === 1 ? 'Preheat the oven to 180 °C…' : undefined}
-                  className={errors[`steps.${i}.text`] ? 'min-h-16 border-danger' : 'min-h-16'}
+                  className={errors[`steps.${i}.text`] ? 'min-h-11 border-danger' : 'min-h-11'}
                 />
               </div>
             );

@@ -9,9 +9,7 @@ test('scale servings and convert units on the recipe page and in cook mode, with
   await page.getByRole('link', { name: 'Add recipe' }).click();
   await page.getByRole('textbox', { name: 'Recipe name' }).fill('Pancakes');
   await page.getByRole('textbox', { name: 'Servings' }).fill('4');
-  await page.getByRole('textbox', { name: 'Quantity, ingredient 1' }).fill('1');
-  await page.getByRole('textbox', { name: 'Unit, ingredient 1' }).fill('cup');
-  await page.getByRole('textbox', { name: 'Ingredient 1', exact: true }).fill('flour');
+  await page.getByRole('textbox', { name: 'Ingredient 1', exact: true }).fill('1 cup flour');
   await page.getByRole('button', { name: 'Paste steps' }).click();
   await page.getByRole('dialog', { name: 'Paste steps' }).getByRole('textbox').fill('1. Mix.');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
@@ -33,6 +31,7 @@ test('scale servings and convert units on the recipe page and in cook mode, with
 
   // The saved recipe is untouched.
   await page.getByRole('link', { name: 'Edit' }).click();
-  await expect(page.getByRole('textbox', { name: 'Quantity, ingredient 1' })).toHaveValue('1');
-  await expect(page.getByRole('textbox', { name: 'Unit, ingredient 1' })).toHaveValue('cup');
+  await expect(page.getByRole('textbox', { name: 'Ingredient 1', exact: true })).toHaveValue(
+    '1 cup flour'
+  );
 });

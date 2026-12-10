@@ -159,10 +159,9 @@ describe('RecipeForm sections, details and pasted ingredients', () => {
     const ingredientButtons = screen.getAllByRole('button', { name: 'Add section' });
     await user.click(ingredientButtons[0]);
     await user.type(screen.getByRole('textbox', { name: 'Section title, line 3' }), 'Garnish');
-    await user.type(
-      screen.getByRole('textbox', { name: 'Quantity, ingredient 1' }),
-      '{backspace}2'
-    );
+    const first = screen.getByRole('textbox', { name: 'Ingredient 1' });
+    await user.clear(first);
+    await user.type(first, '2 kg rice');
     await user.click(ingredientButtons[1]);
     await user.type(screen.getAllByRole('textbox', { name: /Section title/ }).at(-1)!, 'Serving');
     await user.type(screen.getByRole('textbox', { name: 'Step 1' }), 'Cook.');

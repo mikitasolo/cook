@@ -53,7 +53,8 @@ for (const theme of ['light', 'dark'] as const) {
     await expectNoSeriousViolations(page);
     await page.getByRole('link', { name: 'Add recipe' }).click();
     await page.getByRole('textbox', { name: 'Recipe name' }).fill('Tea');
-    await page.getByRole('textbox', { name: 'Ingredient 1', exact: true }).fill('water');
+    await page.getByRole('textbox', { name: 'Ingredient 1', exact: true }).fill('2 cups water');
+    await page.keyboard.press('Tab'); // the parsed read-out appears
     await expectNoSeriousViolations(page);
     await page.getByRole('button', { name: 'Save recipe' }).click();
     await page.getByRole('heading', { level: 1, name: 'Tea' }).waitFor();
