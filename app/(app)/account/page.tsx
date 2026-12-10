@@ -32,9 +32,7 @@ export default async function AccountPage() {
         <h2 id="export-heading" className="text-xl">
           {t('account.data')}
         </h2>
-        <p className="mt-2 text-muted">
-          {t('account.dataBody')}
-        </p>
+        <p className="mt-2 text-muted">{t('account.dataBody')}</p>
         {/* A plain link: the route answers a file download. */}
         <a
           href="/account/export"
@@ -57,9 +55,7 @@ export default async function AccountPage() {
         <h2 id="delete-heading" className="text-xl">
           {t('account.delete')}
         </h2>
-        <p className="mt-2 mb-4 text-muted">
-          {t('account.deleteLead')}
-        </p>
+        <p className="mt-2 mb-4 text-muted">{t('account.deleteLead')}</p>
         <DeleteAccount ownedCookbooks={owned} />
       </section>
     </main>
