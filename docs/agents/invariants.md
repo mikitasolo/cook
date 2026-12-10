@@ -23,4 +23,4 @@ Correctness and privacy rules that cut across every area. Never regress them; a 
 - **Redirects after sign-in** go through `safeNextPath` (`lib/safeRedirect.ts`): a local path, or an absolute URL only on this request's own origin (`requestOrigin()`), since Auth.js passes `callbackUrl` absolute.
 - **Never expose a user's email** to another user: not in an API answer, a page, an error or a log. People are named by their display name (set on `/welcome` at first sign-in, `lib/displayName.ts`).
 - **The session carries id, name and image only** (`sessionPayload`, `lib/sessionPayload.ts`): built fresh from the user row, never spread from the session row (which holds the token) and never with the email. `test/unit/sessionPayload.test.ts` and the sign-in E2E pin it.
-- **Logs carry no personal data** (emails, names, tokens, recipe content).
+- **Logs and error reports carry no personal data** (emails, names, tokens, recipe content). Sentry events and breadcrumbs pass `lib/sentry/scrub.ts` before they leave the process (see backend.md).

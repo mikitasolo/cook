@@ -1,3 +1,4 @@
+import { withSentryConfig } from '@sentry/nextjs/config';
 import type { NextConfig } from 'next';
 
 const isDev = process.env.NODE_ENV !== 'production';
@@ -11,6 +12,10 @@ const isDev = process.env.NODE_ENV !== 'production';
 // Cloudflare Turnstile, the sign-in bot check (components/TurnstileWidget.tsx),
 // loads its script from challenges.cloudflare.com and draws its check in an
 // iframe from there: allowed for scripts and frames, nothing else.
+//
+// Sentry (error reports, lib/sentry/config.ts) needs no origin here: the
+// browser posts its reports to our own /sentry-tunnel (app/sentry-tunnel), which
+// connect-src 'self' already allows, and the server forwards them to Sentry.
 const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
 const csp = [
   "default-src 'self'",
@@ -54,9 +59,39 @@ const nextConfig: NextConfig = {
     ],
     localPatterns: [{ pathname: '/api/local-uploads/**' }],
   },
+  // The browser's Sentry environment, fixed at build time: Vercel's VERCEL_ENV
+  // ("production" / "preview"), or empty locally, in CI and in E2E, where the
+  // browser SDK stays off (lib/sentry/config.ts).
+  env: {
+    NEXT_PUBLIC_SENTRY_ENVIRONMENT: process.env.VERCEL_ENV ?? '',
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
 };
 
-export default nextConfig;
+// Sentry's build step. It uploads source maps only when SENTRY_AUTH_TOKEN is set
+// (with SENTRY_ORG and SENTRY_PROJECT), and then deletes the browser ones from
+// the build so they're never served; without a token the build skips source
+// maps entirely and still passes. The release is the Vercel commit SHA.
+const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN?.trim() || undefined;
+
+export default withSentryConfig(nextConfig, {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: sentryAuthToken,
+  sourcemaps: { disable: !sentryAuthToken, delete: true },
+  release: { create: Boolean(sentryAuthToken) },
+  silent: !process.env.CI,
+  telemetry: false,
+  // Navigation tracing is off (no tracing at all), so no onRouterTransitionStart hook.
+  suppressOnRouterTransitionStartWarning: true,
+  // Errors only: leave the tracing, replay and debug-log code out of the bundles.
+  bundleSizeOptimizations: {
+    excludeDebugStatements: true,
+    excludeTracing: true,
+    excludeReplayIframe: true,
+    excludeReplayShadowDom: true,
+    excludeReplayWorker: true,
+  },
+});
