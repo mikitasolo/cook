@@ -37,7 +37,7 @@ const { addCookLog, listCookLog } = await import('@/lib/cookLog/data');
 const { getCookbookAccess } = await import('@/lib/access');
 const { createCookbook } = await import('@/lib/cookbooks');
 const { addUploadedPhoto } = await import('@/lib/photos/data');
-const { isForeignKeyViolation } = await import('@/db/errors');
+const { isForeignKeyViolation } = await import('@/lib/dbErrors');
 const rateLimits = await import('@/lib/rateLimit');
 
 setupTestDb();
