@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -32,6 +33,9 @@ interface MenuProps {
   triggerClassName?: string;
 }
 
+/** The least room, in px, the open panel keeps from the screen's edges. */
+const VIEWPORT_GAP = 8;
+
 /**
  * A WAI-ARIA menu button. Enter, Space or ↓ open it on the first item, ↑ on
  * the last; arrows (wrapping), Home and End move; Escape and Tab close;
@@ -50,6 +54,10 @@ export function Menu({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const panelRef = useRef<HTMLDivElement>(null);
+  // The side the panel hangs from: `align`, flipped when that side would run
+  // it off the screen (an "end" menu whose trigger sits near the left edge).
+  const [side, setSide] = useState(align);
   const menuId = useId();
 
   const actionable = entries
@@ -65,6 +73,14 @@ export function Menu({
     if (open) itemRefs.current[actionable[active]?.index]?.focus();
   }, [open, active]); // eslint-disable-line react-hooks/exhaustive-deps -- actionable is derived from entries
 
+  useLayoutEffect(() => {
+    if (!open) return;
+    const rect = panelRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    if (side === 'end' && rect.left < VIEWPORT_GAP) setSide('start');
+    else if (side === 'start' && rect.right > window.innerWidth - VIEWPORT_GAP) setSide('end');
+  }, [open, side]);
+
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
@@ -76,6 +92,7 @@ export function Menu({
 
   const openAt = (position: 'first' | 'last') => {
     setActive(position === 'first' ? 0 : actionable.length - 1);
+    setSide(align);
     setOpen(true);
   };
 
@@ -130,9 +147,10 @@ export function Menu({
       </button>
       {open && (
         <div
+          ref={panelRef}
           className={cn(
-            'absolute top-full z-30 mt-2 min-w-56 rounded-lg border border-line bg-surface p-1.5 shadow-pop',
-            align === 'end' ? 'right-0' : 'left-0'
+            'absolute top-full z-30 mt-2 max-w-[calc(100vw-1rem)] min-w-56 rounded-lg border border-line bg-surface p-1.5 shadow-pop',
+            side === 'end' ? 'right-0' : 'left-0'
           )}
         >
           {header && <div className="px-3 pt-2 pb-2.5">{header}</div>}

@@ -99,4 +99,27 @@ describe('Menu', () => {
       'false'
     );
   });
+
+  // regression: an "end" menu hangs left from its trigger, so a trigger near the
+  // left edge (the cookbook's ⋯ next to Share) ran the panel off a phone screen.
+  it('hangs from the other side when the panel would leave the screen', async () => {
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        const fromLeft = this.classList.contains('left-0');
+        return { left: fromLeft ? 40 : -120, right: fromLeft ? 264 : 104 } as DOMRect;
+      });
+    const { user, trigger } = setup();
+    await user.click(trigger);
+    const panel = screen.getByRole('menu').parentElement!;
+    expect(panel).toHaveClass('left-0');
+    expect(panel).not.toHaveClass('right-0');
+
+    // Closed and opened again, it starts from its own side once more.
+    await user.click(trigger);
+    rect.mockReturnValue({ left: 40, right: 264 } as DOMRect);
+    await user.click(trigger);
+    expect(screen.getByRole('menu').parentElement).toHaveClass('right-0');
+    rect.mockRestore();
+  });
 });
