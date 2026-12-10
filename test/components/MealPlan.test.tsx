@@ -12,6 +12,11 @@ const actions = vi.hoisted(() => ({
   cookFromPlanAction: vi.fn(),
 }));
 vi.mock('@/app/(app)/plan/actions', () => actions);
+// The shopping list loads and saves through server actions.
+vi.mock('@/app/(app)/shopping-list/actions', async () =>
+  (await import('./fakeShoppingServer')).fakeShoppingActions()
+);
+const { resetShoppingServer, settle, shoppingServer } = await import('./fakeShoppingServer');
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
@@ -21,7 +26,6 @@ const { AddToPlan } = await import('@/components/mealPlan/AddToPlan');
 
 const today = todayIn();
 const days = weekDays(weekStart(today));
-const KEY = 'cook:shopping-list:u1';
 
 function entry(over: Partial<PlanEntry>): PlanEntry {
   return {
@@ -60,7 +64,8 @@ beforeAll(() => {
   };
 });
 
-beforeEach(() => {
+beforeEach(async () => {
+  await resetShoppingServer();
   Object.values(actions).forEach((fn) => fn.mockReset());
   router.push.mockReset();
   router.refresh.mockReset();
@@ -120,9 +125,36 @@ describe('MealPlanWeek', () => {
         ],
       }),
     ]);
+    await settle();
     await user.click(screen.getByRole('button', { name: /Add this week’s ingredients/ }));
-    const list = JSON.parse(localStorage.getItem(KEY)!);
-    expect(list.map((i: { name: string }) => i.name)).toEqual(['beets']);
+    await settle();
+    const list = shoppingServer.items;
+    expect(list.map((i) => i.name)).toEqual(['beets']);
+  });
+
+  // regression: the week's button used the fire-and-forget edit, so a click
+  // before the list loaded said it couldn't save, and a failed save said "Added".
+  it('waits for the list to load, then says it was added', async () => {
+    shoppingServer.items = [
+      { id: 'x', name: 'rice', quantity: null, unit: null, note: null, checked: false, from: [] },
+    ];
+    shoppingServer.version = 3;
+    const user = renderWeek([entry({})]);
+    await user.click(screen.getByRole('button', { name: /Add this week’s ingredients/ }));
+    expect(await screen.findByText(/Added 1 ingredient/)).toBeInTheDocument();
+    expect(shoppingServer.items.map((i) => i.name)).toEqual(['rice', 'beets']);
+  });
+
+  it('says so when the week couldn’t be added', async () => {
+    shoppingServer.fail = true;
+    const user = renderWeek([entry({})]);
+    await user.click(screen.getByRole('button', { name: /Add this week’s ingredients/ }));
+    expect(
+      await screen.findByText(
+        'Couldn’t save to your shopping list. Check your connection and try again.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Added 1 ingredient/)).not.toBeInTheDocument();
   });
 
   it('offers no shopping when everything is cooked', () => {
@@ -238,9 +270,11 @@ describe('MealPlanWeek', () => {
     expect(screen.getByRole('link', { name: 'Pie' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Stew' })).not.toBeInTheDocument();
 
+    await settle();
     await user.click(screen.getByRole('button', { name: /Add this week’s ingredients/ }));
-    const list = JSON.parse(localStorage.getItem(KEY)!);
-    expect(list.map((i: { name: string }) => i.name)).toEqual(['flour']);
+    await settle();
+    const list = shoppingServer.items;
+    expect(list.map((i) => i.name)).toEqual(['flour']);
   });
 
   // regression: a cookbook chip picked on one week came back on its own on a
@@ -264,10 +298,12 @@ describe('MealPlanWeek', () => {
     expect(screen.getByRole('link', { name: 'Soup' })).toBeInTheDocument();
   });
 
-  it("puts the week's ingredients on this browser's shopping list", async () => {
+  it("puts the week's ingredients on the person's shopping list", async () => {
     const user = renderWeek([entry({}), entry({ id: 'e2', day: days[0] })]);
+    await settle();
     await user.click(screen.getByRole('button', { name: /Add this week’s ingredients/ }));
-    const list = JSON.parse(localStorage.getItem(KEY)!);
+    await settle();
+    const list = shoppingServer.items;
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ name: 'beets', quantity: '4' });
     expect(await screen.findByText(/Added 2 ingredients/)).toBeInTheDocument();

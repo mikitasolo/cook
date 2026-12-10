@@ -16,6 +16,7 @@ import {
   type RecipeMarkKind,
 } from '@/db/schema';
 import { getCookbookAccess } from '@/lib/access';
+import { getShoppingList } from '@/lib/shoppingListData';
 import { deleteUnattachedPhotosOf, lockPhotoUrlsOfCookbook } from '@/lib/photos/data';
 
 /*
@@ -24,14 +25,14 @@ import { deleteUnattachedPhotosOf, lockPhotoUrlsOfCookbook } from '@/lib/photos/
  * Export: the person's own data, for them alone: their profile (their own
  * email included), the cookbooks they own with every recipe and cook log
  * entry, what they added to cookbooks they're a member of, and their own
- * marks and meal plan. Other people appear by display name only, never by
- * email.
+ * marks, meal plan and shopping list. Other people appear by display name
+ * only, never by email.
  *
  * Deletion: the cookbooks they own go (for everyone they're shared with, as
- * deleting a cookbook does), with their files; memberships and sessions go
- * with the user row (ON DELETE CASCADE). Recipes and log entries they added
- * to other people's cookbooks stay, as they do when someone leaves, with the
- * author nulled (ON DELETE SET NULL) so they show as "Someone". Uploads they
+ * deleting a cookbook does), with their files; memberships, sessions, marks,
+ * meal plan and shopping list go with the user row (ON DELETE CASCADE).
+ * Recipes and log entries they added to other people's cookbooks stay, as
+ * they do when someone leaves, with the author nulled (ON DELETE SET NULL) so they show as "Someone". Uploads they
  * never saved onto anything are deleted with their files.
  */
 
@@ -114,6 +115,15 @@ export interface AccountExport {
     shared: boolean;
     /** Logged from the plan ("Cooked it"); for a shared meal, by anyone in the cookbook. */
     cooked: boolean;
+  }[];
+  /** Your shopping list, line by line, as you see it. */
+  shoppingList: {
+    name: string;
+    quantity: string | null;
+    unit: string | null;
+    note: string | null;
+    checked: boolean;
+    from: string[];
   }[];
 }
 
@@ -258,6 +268,9 @@ export async function exportAccountData(
     .where(eq(mealPlanEntries.userId, userId))
     .orderBy(asc(mealPlanEntries.day), asc(mealPlanEntries.createdAt), asc(recipes.title));
 
+  // Their own list only: it holds ingredient text, never a recipe id.
+  const shopping = await getShoppingList(db, userId);
+
   // A cookbook they've left is named only while they can still open it.
   const openable = new Map<string, string>();
   const elsewhereCookbookIds = new Set([
@@ -346,6 +359,14 @@ export async function exportAccountData(
         shared: entry.sharedWith !== null,
         cooked: entry.cookLogId !== null,
       })),
+    shoppingList: shopping.items.map(({ name, quantity, unit, note, checked, from }) => ({
+      name,
+      quantity,
+      unit,
+      note,
+      checked,
+      from,
+    })),
   };
 }
 

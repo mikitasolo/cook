@@ -3,8 +3,12 @@ import type { IngredientLine } from '@/lib/recipes/types';
 import {
   addRecipeToList,
   clearTicked,
+  mergeLocalList,
   parseShoppingList,
   removeItem,
+  sanitizeShoppingList,
+  SHOPPING_LIST_MAX,
+  shoppingListSchema,
   toggleItem,
   type ShoppingItem,
 } from '@/lib/shoppingList';
@@ -135,5 +139,75 @@ describe('parseShoppingList', () => {
     expect(parseShoppingList('not json')).toEqual([]);
     expect(parseShoppingList('{"a":1}')).toEqual([]);
     expect(parseShoppingList('[{"id":1}]')).toEqual([]);
+  });
+});
+
+function line(id: string, name = id): ShoppingItem {
+  return { id, name, quantity: null, unit: null, note: null, checked: false, from: [] };
+}
+
+describe('shoppingListSchema', () => {
+  it('takes a valid list', () => {
+    expect(shoppingListSchema.safeParse([line('a'), line('b')]).success).toBe(true);
+  });
+  it('refuses a bad line, a repeated id and a list over the cap', () => {
+    expect(shoppingListSchema.safeParse([{ id: 'a' }]).success).toBe(false);
+    expect(shoppingListSchema.safeParse([line('a'), line('a', 'other')]).success).toBe(false);
+    const tooMany = Array.from({ length: SHOPPING_LIST_MAX + 1 }, (_, i) => line(`l${i}`));
+    expect(shoppingListSchema.safeParse(tooMany).success).toBe(false);
+    expect(shoppingListSchema.safeParse('[]').success).toBe(false);
+  });
+});
+
+describe('sanitizeShoppingList', () => {
+  it('keeps the valid lines, the first of each id, up to the cap', () => {
+    expect(sanitizeShoppingList([line('a'), { id: 2 }, line('a', 'dup'), line('b')])).toEqual([
+      line('a'),
+      line('b'),
+    ]);
+    const many = Array.from({ length: SHOPPING_LIST_MAX + 5 }, (_, i) => line(`l${i}`));
+    expect(sanitizeShoppingList(many)).toHaveLength(SHOPPING_LIST_MAX);
+    expect(sanitizeShoppingList({ a: 1 })).toEqual([]);
+  });
+});
+
+describe('mergeLocalList', () => {
+  it('puts the browser list after the saved one, skipping lines already there', () => {
+    const saved = [line('a'), line('b')];
+    expect(mergeLocalList(saved, [line('b', 'changed'), line('c')])).toEqual([
+      line('a'),
+      line('b'),
+      line('c'),
+    ]);
+  });
+  it('adds the same list once, however often it is brought in', () => {
+    const local = [line('x'), line('y')];
+    const once = mergeLocalList([line('a')], local);
+    expect(mergeLocalList(once, local)).toEqual(once);
+  });
+  it('stops at the cap', () => {
+    const saved = Array.from({ length: SHOPPING_LIST_MAX - 1 }, (_, i) => line(`s${i}`));
+    expect(mergeLocalList(saved, [line('x'), line('y')])).toHaveLength(SHOPPING_LIST_MAX);
+  });
+});
+
+describe('every line it builds saves', () => {
+  // regression: summing two long amounts made a line over the saved 20-character
+  // limit, so the whole list's save was refused.
+  it('keeps a sum too long to save as a separate line', () => {
+    const big = item('rice', '500000000–990000000', 'g');
+    const once = add([], 'A', [big]).list;
+    const { list } = add(once, 'A', [big]);
+    expect(list).toHaveLength(2);
+    expect(shoppingListSchema.safeParse(list).success).toBe(true);
+  });
+  it('cuts a scaled amount or a title too long for a line', () => {
+    const { list } = addRecipeToList(
+      [],
+      'T'.repeat(200),
+      [item('rice', '9999999999999999999', 'g')],
+      1000
+    );
+    expect(shoppingListSchema.safeParse(list).success).toBe(true);
   });
 });

@@ -120,7 +120,7 @@ export const en = {
   },
   'plan.listFull': 'The shopping list is full',
   'plan.noIngredients': 'The planned recipes have no ingredients to add',
-  'plan.listNotSaved': 'Couldn’t save the list in this browser.',
+  'plan.listNotSaved': 'Couldn’t save to your shopping list. Check your connection and try again.',
   'plan.viewList': 'View list',
   'plan.add': 'Add to plan',
   'plan.addTitle': 'Add to your meal plan',
@@ -137,6 +137,39 @@ export const en = {
   'plan.error.day': 'Pick a day',
   'plan.error.future': 'You can mark it cooked on the day or after.',
   'plan.error.network': 'Couldn’t save that. Check your connection and try again.',
+
+  // Shopping list (COOK-16, synced in COOK-34)
+  'shopping.title': 'Shopping list',
+  'shopping.lead':
+    'Saved to your account, so it’s on every phone and computer you sign in on. Only you see it.',
+  'shopping.emptyTitle': 'Nothing on your list yet',
+  'shopping.emptyBody':
+    'Open a recipe and choose “Add to shopping list” to put its ingredients here.',
+  'shopping.findRecipe': 'Find a recipe',
+  'shopping.toBuy': { one: '{count} thing to buy', other: '{count} things to buy' },
+  'shopping.allTicked': 'All ticked off',
+  'shopping.clearTicked': 'Clear ticked',
+  'shopping.clearAll': 'Clear all',
+  'shopping.inBasket': 'In the basket',
+  'shopping.remove': 'Remove {name}',
+  'shopping.clearTitle': 'Clear the whole list?',
+  'shopping.clearBody':
+    'Every ingredient is removed from your shopping list. This can’t be undone.',
+  'shopping.cancel': 'Cancel',
+  'shopping.loadFailed': 'Couldn’t load your shopping list. Check your connection and try again.',
+  'shopping.retry': 'Try again',
+  'shopping.saveFailed':
+    'Couldn’t save your last change, so the list is back as it was. Check your connection and try again.',
+  'shopping.add': 'Add to shopping list',
+  'shopping.adding': 'Adding…',
+  'shopping.added': {
+    one: 'Added {count} ingredient to your shopping list',
+    other: 'Added {count} ingredients to your shopping list',
+  },
+  'shopping.full': 'The shopping list is full',
+  'shopping.noIngredients': 'This recipe has no ingredients to add',
+  'shopping.notSaved': 'Couldn’t save to your shopping list. Check your connection and try again.',
+  'shopping.viewList': 'View list',
 
   // Page descriptions
   'meta.description': 'A private cookbook for your family.',

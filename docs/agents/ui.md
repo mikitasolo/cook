@@ -49,7 +49,7 @@ Use these; never hand-build a copy.
 - **Strings live in `lib/i18n/messages/en.ts`** (the source and the fallback), translated in `ru.ts`. Keys are `area.thing`; `{name}` placeholders; a plural is `{ one, few, many, other }` picked by `count` with `Intl.PluralRules` (Russian needs `few` and `many`). A key missing from `ru` falls back to English, so screens can be converted gradually; a key missing from both shows the key.
 - **Server components** use `await getT()` (`lib/i18n/server`), **client components** `useT()` (`lib/i18n/client`, fed by `LocaleProvider` in the root layout; English without one, as in tests). No URL prefixes.
 - **The locale** is the `cook-locale` cookie (set by `setLocaleAction` from the account menu), else the best `Accept-Language` match, else English. `<html lang>` follows it. Dates go through `Intl` with the locale (`formatCalendarDate(date, year, locale)`).
-- **Not yet translated**: recipes, cook log, photos, sharing and people, search, shopping list, emails (English only). New copy on a screen that is translated goes into both catalogs; don't hard-code it.
+- **Not yet translated**: recipes, cook log, photos, sharing and people, search, emails (English only). New copy on a screen that is translated goes into both catalogs; don't hard-code it.
 
 ## Accessibility
 

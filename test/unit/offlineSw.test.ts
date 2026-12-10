@@ -478,6 +478,18 @@ describe('navigations', () => {
     expect(await sw.request(`${ORIGIN}${RECIPE}`, 'POST', 'navigate')).toBeUndefined();
     expect(sw.fetch).not.toHaveBeenCalled();
   });
+
+  it('never keeps the shopping list: its actions are POSTs, its page is not a recipe', async () => {
+    // The list loads and saves through server actions, posted to the page's own URL.
+    expect(await sw.request(`${ORIGIN}/shopping-list`, 'POST')).toBeUndefined();
+    expect(await sw.request(`${ORIGIN}${RECIPE}`, 'POST')).toBeUndefined();
+    expect(sw.fetch).not.toHaveBeenCalled();
+    sw.answers.set(`${ORIGIN}/shopping-list`, page('Shopping list · Cook'));
+    await sw.navigate('/shopping-list');
+    for (const cache of [RECIPES_CACHE, STATIC_CACHE, META_CACHE]) {
+      expect(sw.caches.urls(cache)).toEqual([]);
+    }
+  });
 });
 
 describe('the pages read what the worker wrote', () => {

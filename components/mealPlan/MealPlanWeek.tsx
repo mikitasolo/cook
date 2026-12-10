@@ -75,7 +75,8 @@ export function MealPlanWeek({
   const today = useToday();
   const router = useRouter();
   const { showToast } = useToast();
-  const { update } = useShoppingList(userId);
+  const { apply } = useShoppingList(userId);
+  const [addingToList, setAddingToList] = useState(false);
   // With no `?week=`, the server showed its UTC week; near midnight the
   // viewer's own week can differ, so move to it.
   useEffect(() => {
@@ -125,13 +126,16 @@ export function MealPlanWeek({
   // What's shown and left to cook: a recipe already cooked needs no more shopping.
   const toCook = shown.filter((entry) => !entry.cooked);
 
-  const addWeekToList = () => {
+  // Waits for the list to load and the save to land before saying how it went.
+  const addWeekToList = async () => {
+    setAddingToList(true);
     let count = 0;
-    const saved = update((list) => {
+    const saved = await apply((list) => {
       const result = addPlanToList(list, toCook);
       count = result.added;
       return result.list;
     });
+    setAddingToList(false);
     if (!saved) {
       showToast(t('plan.listNotSaved'), { tone: 'error' });
       return;
@@ -193,11 +197,12 @@ export function MealPlanWeek({
           variant="secondary"
           size="md"
           icon={ShoppingBasket}
-          onClick={addWeekToList}
+          onClick={() => void addWeekToList()}
+          pending={addingToList}
           // A long label wraps inside the screen instead of running past its edge.
           className="mb-6 h-auto! min-h-10 max-w-full py-2 text-left whitespace-normal! [&_svg]:shrink-0"
         >
-          {t('plan.addWeekToList')}
+          {addingToList ? t('plan.adding') : t('plan.addWeekToList')}
         </Button>
       )}
       <ol className="divide-y divide-line rounded-xl border border-line bg-surface">

@@ -10,6 +10,7 @@ import {
   recipeMarks,
   recipes,
   sessions,
+  shoppingLists,
   users,
   verificationTokens,
 } from '@/db/schema';
@@ -100,6 +101,10 @@ async function seedSession(userId: string) {
     .insert(sessions)
     .values({ sessionToken, userId, expires: new Date(Date.now() + 86_400_000) });
   return sessionToken;
+}
+
+function shoppingLine(id: string, name: string) {
+  return { id, name, quantity: '1', unit: 'l', note: null, checked: false, from: ['Plov'] };
 }
 
 const log = { cookedOn: '2026-12-01', rating: 4, notes: 'Crispy' };
@@ -217,6 +222,22 @@ describe('deleteAccountAction', () => {
     expect((await testDb().select().from(sessions)).map((s) => s.sessionToken)).toEqual([
       ownersSession,
     ]);
+  });
+
+  it('deletes their shopping list with the account, and nobody else’s', async () => {
+    const { owner, viewer } = await seedFamily();
+    await testDb()
+      .insert(shoppingLists)
+      .values([
+        { userId: viewer, items: [shoppingLine('v1', 'Milk')], version: 1 },
+        { userId: owner, items: [shoppingLine('o1', 'Rice')], version: 1 },
+      ]);
+    signedInAs(viewer);
+
+    await deleteAccountAction(idle, form(PHRASE));
+
+    const left = await testDb().select().from(shoppingLists);
+    expect(left.map((row) => row.userId)).toEqual([owner]);
   });
 
   it('drops pending sign-in links for the address, not anyone else’s', async () => {
@@ -468,6 +489,31 @@ describe('GET /account/export', () => {
       { recipeId: plov, recipe: 'Plov', cookbook: 'Family', kind: 'want' },
     ]);
     expect(JSON.stringify(body)).not.toContain('Hidden');
+  });
+
+  it('hands over their own shopping list, and nobody else’s', async () => {
+    const { owner, viewer } = await seedFamily();
+    await testDb()
+      .insert(shoppingLists)
+      .values([
+        { userId: viewer, items: [{ ...shoppingLine('v1', 'Milk'), checked: true }], version: 3 },
+        { userId: owner, items: [shoppingLine('o1', 'Owner’s caviar')], version: 1 },
+      ]);
+    signedInAs(viewer);
+
+    const { body } = await download();
+
+    expect(body.shoppingList).toEqual([
+      { name: 'Milk', quantity: '1', unit: 'l', note: null, checked: true, from: ['Plov'] },
+    ]);
+    expect(JSON.stringify(body)).not.toContain('caviar');
+  });
+
+  it('hands over an empty shopping list when there is none', async () => {
+    const { viewer } = await seedFamily();
+    signedInAs(viewer);
+    const { body } = await download();
+    expect(body.shoppingList).toEqual([]);
   });
 
   it('keeps a cook logged in a cookbook they’ve left, without naming the cookbook', async () => {

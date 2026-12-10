@@ -9,7 +9,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { IconButton } from '@/components/ui/IconButton';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { cn } from '@/lib/cn';
-import { plural } from '@/lib/plural';
+import { useT } from '@/lib/i18n/client';
 import { joinAmount } from '@/lib/recipes/scale';
 import { clearTicked, removeItem, toggleItem, type ShoppingItem } from '@/lib/shoppingList';
 import { useShoppingList } from '@/lib/useShoppingList';
@@ -23,6 +23,7 @@ function Row({
   onToggle: () => void;
   onRemove: () => void;
 }) {
+  const t = useT();
   const amount = joinAmount({ quantity: item.quantity, unit: item.unit });
   return (
     <li className="flex items-start gap-1">
@@ -44,15 +45,37 @@ function Row({
           )}
         </span>
       </label>
-      <IconButton icon={X} label={`Remove ${item.name}`} variant="ghost" onClick={onRemove} />
+      <IconButton
+        icon={X}
+        label={t('shopping.remove', { name: item.name })}
+        variant="ghost"
+        onClick={onRemove}
+      />
     </li>
   );
 }
 
-/** This browser's shopping list: tick things off in the shop, clear what's done. */
+/**
+ * The person's shopping list, saved to their account: tick things off in the
+ * shop, clear what's done. Edits show at once and save in the background.
+ */
 export function ShoppingList({ userId }: { userId: string }) {
-  const { list, update } = useShoppingList(userId);
+  const t = useT();
+  const { list, status, saveFailed, update, retry } = useShoppingList(userId);
   const [confirmClear, setConfirmClear] = useState(false);
+
+  if (status === 'failed') {
+    return (
+      <div className="mt-8">
+        <p role="alert" className="text-lg">
+          {t('shopping.loadFailed')}
+        </p>
+        <Button variant="secondary" size="md" className="mt-4" onClick={() => void retry()}>
+          {t('shopping.retry')}
+        </Button>
+      </div>
+    );
+  }
 
   if (list === null) {
     return (
@@ -64,20 +87,29 @@ export function ShoppingList({ userId }: { userId: string }) {
     );
   }
 
+  const failedNote = saveFailed && (
+    <p role="alert" className="mt-6 text-sm font-medium text-danger">
+      {t('shopping.saveFailed')}
+    </p>
+  );
+
   if (list.length === 0) {
     return (
-      <EmptyState
-        icon={ShoppingBasket}
-        title="Nothing on your list yet"
-        className="mt-8"
-        actions={
-          <Link href="/" className={buttonClassName({ variant: 'secondary', size: 'lg' })}>
-            Find a recipe
-          </Link>
-        }
-      >
-        Open a recipe and choose “Add to shopping list” to put its ingredients here.
-      </EmptyState>
+      <>
+        {failedNote}
+        <EmptyState
+          icon={ShoppingBasket}
+          title={t('shopping.emptyTitle')}
+          className="mt-8"
+          actions={
+            <Link href="/" className={buttonClassName({ variant: 'secondary', size: 'lg' })}>
+              {t('shopping.findRecipe')}
+            </Link>
+          }
+        >
+          {t('shopping.emptyBody')}
+        </EmptyState>
+      </>
     );
   }
 
@@ -97,58 +129,63 @@ export function ShoppingList({ userId }: { userId: string }) {
   );
 
   return (
-    <div className="mt-8">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted" aria-live="polite">
-          {todo.length === 0 ? 'All ticked off' : `${plural(todo.length, 'thing')} to buy`}
-        </p>
-        <div className="flex gap-3">
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={done.length === 0}
-            onClick={() => update(clearTicked)}
-          >
-            Clear ticked
-          </Button>
-          <Button variant="danger-soft" size="sm" onClick={() => setConfirmClear(true)}>
-            Clear all
-          </Button>
-        </div>
-      </div>
-
-      {todo.length > 0 && rows(todo)}
-      {done.length > 0 && (
-        <section aria-labelledby="in-basket" className={cn(todo.length > 0 && 'mt-8')}>
-          <h2 id="in-basket" className="mb-2 text-xl">
-            In the basket
-          </h2>
-          {rows(done)}
-        </section>
-      )}
-
-      <Dialog
-        open={confirmClear}
-        onClose={() => setConfirmClear(false)}
-        title="Clear the whole list?"
-        description="Every ingredient is removed from your shopping list. This can't be undone."
-        footer={
-          <>
-            <Button variant="ghost" autoFocus onClick={() => setConfirmClear(false)}>
-              Cancel
-            </Button>
+    <>
+      {failedNote}
+      <div className="mt-8">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted" aria-live="polite">
+            {todo.length === 0
+              ? t('shopping.allTicked')
+              : t('shopping.toBuy', { count: todo.length })}
+          </p>
+          <div className="flex gap-3">
             <Button
-              variant="danger"
-              onClick={() => {
-                update(() => []);
-                setConfirmClear(false);
-              }}
+              variant="secondary"
+              size="sm"
+              disabled={done.length === 0}
+              onClick={() => update(clearTicked)}
             >
-              Clear all
+              {t('shopping.clearTicked')}
             </Button>
-          </>
-        }
-      />
-    </div>
+            <Button variant="danger-soft" size="sm" onClick={() => setConfirmClear(true)}>
+              {t('shopping.clearAll')}
+            </Button>
+          </div>
+        </div>
+
+        {todo.length > 0 && rows(todo)}
+        {done.length > 0 && (
+          <section aria-labelledby="in-basket" className={cn(todo.length > 0 && 'mt-8')}>
+            <h2 id="in-basket" className="mb-2 text-xl">
+              {t('shopping.inBasket')}
+            </h2>
+            {rows(done)}
+          </section>
+        )}
+
+        <Dialog
+          open={confirmClear}
+          onClose={() => setConfirmClear(false)}
+          title={t('shopping.clearTitle')}
+          description={t('shopping.clearBody')}
+          footer={
+            <>
+              <Button variant="ghost" autoFocus onClick={() => setConfirmClear(false)}>
+                {t('shopping.cancel')}
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  update(() => []);
+                  setConfirmClear(false);
+                }}
+              >
+                {t('shopping.clearAll')}
+              </Button>
+            </>
+          }
+        />
+      </div>
+    </>
   );
 }
