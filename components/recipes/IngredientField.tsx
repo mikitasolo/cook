@@ -40,7 +40,9 @@ interface IngredientFieldProps {
 
 /**
  * One text field per ingredient. The line is parsed as it's typed (so a save
- * never misses it) but the read-out below only appears once the field is left.
+ * never misses it) and the read-out below follows it. It isn't held back until
+ * the field is left: appearing then would push the next control down between a
+ * tap's press and release, and the tap would miss.
  * Text only goes back into the field when it is mounted, never while typing, so
  * a name that holds a comma isn't re-split under the cursor.
  */
@@ -54,17 +56,15 @@ export function IngredientField({
   onBackspaceEmpty,
 }: IngredientFieldProps) {
   const [text, setText] = useState(() => composeIngredient(line));
-  const [focused, setFocused] = useState(false);
   const readoutId = useId();
-  const showReadout =
-    !focused && text.trim() !== '' && Boolean(line.quantity || line.unit || line.note);
+  const showReadout = text.trim() !== '' && Boolean(line.quantity || line.unit || line.note);
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) return;
     if (event.key === 'Enter') {
       event.preventDefault();
       if (text.trim()) onEnter();
-    } else if (event.key === 'Backspace' && text === '') {
+    } else if (event.key === 'Backspace' && text.trim() === '') {
       event.preventDefault();
       onBackspaceEmpty();
     }
@@ -90,8 +90,6 @@ export function IngredientField({
             note: parsed.note ?? '',
           });
         }}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
         className={error ? 'border-danger' : undefined}

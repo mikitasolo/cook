@@ -352,6 +352,7 @@ export function RecipeForm({
           renderLine={(line, i) =>
             line.kind === 'section' ? (
               <SectionInput
+                id={line.id}
                 value={line.title}
                 label={`Section title, line ${i + 1}`}
                 error={errors[`ingredients.${i}.title`]}
@@ -458,6 +459,7 @@ export function RecipeForm({
             if (line.kind === 'section') {
               return (
                 <SectionInput
+                  id={line.id}
                   value={line.title}
                   label={`Section title, line ${i + 1}`}
                   error={errors[`steps.${i}.title`]}
@@ -594,11 +596,13 @@ export function RecipeForm({
 }
 
 function SectionInput({
+  id,
   value,
   label,
   error,
   onChange,
 }: {
+  id: string;
   value: string;
   label: string;
   error?: string;
@@ -606,6 +610,7 @@ function SectionInput({
 }) {
   return (
     <Input
+      data-line-id={id}
       aria-label={label}
       aria-invalid={error ? true : undefined}
       placeholder="Section, e.g. For the sauce"

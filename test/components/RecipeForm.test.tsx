@@ -67,12 +67,10 @@ describe('RecipeForm', () => {
       expect(screen.queryByRole('textbox', { name: /^Quantity/ })).not.toBeInTheDocument();
     });
 
-    it('parses a line into its parts and shows how it was understood once you leave it', async () => {
+    it('parses a line into its parts and shows how it was understood', async () => {
       const { onSave, user } = setup();
       const field = screen.getByRole('textbox', { name: 'Ingredient 1' });
       await user.type(field, '2 tbsp sugar, sifted');
-      expect(screen.queryByText('2 tbsp · sugar · sifted')).not.toBeInTheDocument();
-      await user.tab();
       expect(screen.getByText('2 tbsp · sugar · sifted')).toBeInTheDocument();
       expect(field).toHaveAccessibleDescription('2 tbsp · sugar · sifted');
       expect(await savedIngredients(user, onSave)).toMatchObject([
