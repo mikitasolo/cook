@@ -7,6 +7,7 @@ import { signIn } from '@/lib/auth';
 import { clientIp, emailKey, ipKey, rateLimit, retryAfterText } from '@/lib/rateLimit';
 import { safeNextPath } from '@/lib/safeRedirect';
 import { verifyTurnstileToken } from '@/lib/turnstile';
+import { getT } from '@/lib/i18n/server';
 
 export type SignInState =
   | { status: 'idle' }
@@ -30,13 +31,13 @@ export async function requestSignInLink(
   _previous: SignInState,
   formData: FormData
 ): Promise<SignInState> {
+  const t = await getT();
   const parsed = emailSchema.safeParse(
     String(formData.get('email') ?? '')
       .trim()
       .toLowerCase()
   );
-  if (!parsed.success)
-    return { status: 'invalid', message: 'Enter an email address like name@example.com' };
+  if (!parsed.success) return { status: 'invalid', message: t('signIn.err.email') };
 
   const requestHeaders = await headers();
   const token = formData.get('cf-turnstile-response');
@@ -49,7 +50,7 @@ export async function requestSignInLink(
     return {
       status: 'failed',
       challenge: true,
-      message: 'We couldn’t check that you’re not a bot. Try again, or reload the page.',
+      message: t('signIn.err.bot'),
     };
   }
 
@@ -60,7 +61,7 @@ export async function requestSignInLink(
   if (!limited.ok) {
     return {
       status: 'failed',
-      message: `Too many sign-in links asked for. Try again ${retryAfterText(limited.retryAfterSeconds)}.`,
+      message: t('rate.signIn', { when: retryAfterText(limited.retryAfterSeconds, t) }),
     };
   }
 
@@ -73,7 +74,7 @@ export async function requestSignInLink(
   } catch (error) {
     unstable_rethrow(error);
     console.error('Sign-in link could not be sent'); // no address: logs carry no personal data
-    return { status: 'failed', message: "We couldn't send the email. Try again in a minute." };
+    return { status: 'failed', message: t('signIn.err.send') };
   }
   return { status: 'sent', email: parsed.data };
 }

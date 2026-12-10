@@ -12,6 +12,7 @@ import { todayIn } from '@/lib/calendarDate';
 import { LOG_NOTES_MAX, MAX_LOG_PHOTOS, type CookLogInput } from '@/lib/cookLog/input';
 import type { PhotoView } from '@/lib/photos/data';
 import type { FieldErrors } from '@/lib/recipes/types';
+import { useT } from '@/lib/i18n/client';
 
 export interface CookLogDraft {
   cookedOn: string;
@@ -44,6 +45,7 @@ export function CookLogDialog({
   successMessage,
   onSave,
 }: CookLogDialogProps) {
+  const t = useT();
   const today = todayIn();
   const [draft, setDraft] = useState<CookLogDraft>(initial ?? EMPTY);
   /** Uploaded in this dialog and not saved yet: handed back if it closes unsaved. */
@@ -104,7 +106,7 @@ export function CookLogDialog({
               {formError}
             </p>
           )}
-          <Field label="When" error={errors.cookedOn}>
+          <Field label={t('cooklog.when')} error={errors.cookedOn}>
             <Input
               type="date"
               value={draft.cookedOn}
@@ -114,18 +116,14 @@ export function CookLogDialog({
             />
           </Field>
           <fieldset>
-            <legend className="mb-1.5 text-sm font-medium">How did it turn out?</legend>
+            <legend className="mb-1.5 text-sm font-medium">{t('cooklog.how')}</legend>
             <StarRating
-              label="Rating"
+              label={t('cooklog.rating')}
               value={draft.rating}
               onChange={(rating) => setDraft({ ...draft, rating })}
             />
           </fieldset>
-          <Field
-            label="Notes"
-            help="Optional. What you changed, what to try next time."
-            error={errors.notes}
-          >
+          <Field label={t('recipe.notes')} help={t('cooklog.notesHelp')} error={errors.notes}>
             <Textarea
               value={draft.notes}
               onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
@@ -145,10 +143,10 @@ export function CookLogDialog({
           />
           <div className="flex justify-end gap-3">
             <Button variant="ghost" size="md" onClick={close} disabled={pending}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button type="submit" size="md" pending={pending} disabled={uploading}>
-              {pending ? 'Saving…' : submitLabel}
+              {pending ? t('common.saving') : submitLabel}
             </Button>
           </div>
         </form>

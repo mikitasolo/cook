@@ -5,6 +5,7 @@ import { getDb } from '@/db/client';
 import { can } from '@/lib/access';
 import { getRecipeForUser } from '@/lib/recipes/data';
 import { buildCookSteps } from '@/lib/recipes/cookMode';
+import { getT } from '@/lib/i18n/server';
 import { getCurrentUser, requireUser } from '@/lib/session';
 
 type Props = { params: Promise<{ recipeId: string }> };
@@ -13,7 +14,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { recipeId } = await params;
   const user = await getCurrentUser();
   const found = user && (await getRecipeForUser(await getDb(), user.id, recipeId));
-  return { title: found ? `Cook ${found.recipe.title}` : 'Not found' };
+  const t = await getT();
+  return {
+    title: found ? t('recipe.cookTitle', { title: found.recipe.title }) : t('common.notFound'),
+  };
 }
 
 /** Anyone who can open the recipe can cook from it: no extra permission. */

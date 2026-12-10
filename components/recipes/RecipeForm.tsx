@@ -16,6 +16,7 @@ import { useLeaveGuard } from './useLeaveGuard';
 import { PhotosEditor, releaseUpload } from './PhotosEditor';
 import { TagInput } from './TagInput';
 import type { PhotoView } from '@/lib/photos/data';
+import { useT } from '@/lib/i18n/client';
 
 /** The form's own state: numbers as typed, lines as edited. */
 export interface RecipeDraft {
@@ -84,6 +85,7 @@ export function RecipeForm({
   startDirty = false,
   fresh: freshFromCaller,
 }: RecipeFormProps) {
+  const t = useT();
   const [draft, setDraft] = useState<RecipeDraft>(() => ({
     ...initial,
     ingredients: initial.ingredients.length
@@ -261,17 +263,17 @@ export function RecipeForm({
       )}
 
       <section className="space-y-4">
-        <Field label="Recipe name" error={errors.title}>
+        <Field label={t('form.name')} error={errors.title}>
           <Input
             value={draft.title}
             onChange={(e) => set('title', e.target.value)}
             maxLength={LIMITS.title}
-            placeholder="e.g. Grandma’s borscht"
+            placeholder={t('form.namePlaceholder')}
             autoFocus={!initial.title}
             className="font-serif text-lg sm:text-lg"
           />
         </Field>
-        <Field label="Short description" help="Optional. What makes it special, when you make it.">
+        <Field label={t('form.description')} help={t('form.descriptionHelp')}>
           <Textarea
             value={draft.description}
             onChange={(e) => set('description', e.target.value)}
@@ -280,7 +282,7 @@ export function RecipeForm({
           />
         </Field>
         <div className="grid grid-cols-3 gap-3">
-          <Field label="Servings" error={errors.servings}>
+          <Field label={t('form.servings')} error={errors.servings}>
             <Input
               value={draft.servings}
               onChange={(e) => set('servings', e.target.value)}
@@ -288,7 +290,7 @@ export function RecipeForm({
               placeholder="4"
             />
           </Field>
-          <Field label="Prep, min" error={errors.prepMinutes}>
+          <Field label={t('form.prep')} error={errors.prepMinutes}>
             <Input
               value={draft.prepMinutes}
               onChange={(e) => set('prepMinutes', e.target.value)}
@@ -296,7 +298,7 @@ export function RecipeForm({
               placeholder="15"
             />
           </Field>
-          <Field label="Cook, min" error={errors.cookMinutes}>
+          <Field label={t('form.cook')} error={errors.cookMinutes}>
             <Input
               value={draft.cookMinutes}
               onChange={(e) => set('cookMinutes', e.target.value)}
@@ -317,7 +319,7 @@ export function RecipeForm({
       <section aria-labelledby="ingredients-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="ingredients-heading" className="text-xl">
-            Ingredients
+            {t('recipe.ingredients')}
           </h2>
           <Button
             variant="ghost"
@@ -325,7 +327,7 @@ export function RecipeForm({
             icon={ClipboardPaste}
             onClick={() => setPasteTarget('ingredients')}
           >
-            Paste a list
+            {t('form.pasteList')}
           </Button>
         </div>
         <LineList
@@ -333,15 +335,15 @@ export function RecipeForm({
           onChange={(lines) => set('ingredients', lines)}
           describe={(line, i) =>
             line.kind === 'section'
-              ? `Section “${line.title || 'untitled'}”`
-              : `Ingredient ${i + 1}`
+              ? t('form.sectionNamed', { title: line.title || t('form.untitled') })
+              : t('form.ingredientN', { n: i + 1 })
           }
           extraEntries={(line) =>
             line.kind === 'item' && !editingParts.has(line.id)
               ? [
                   {
                     kind: 'item',
-                    label: 'Edit parts',
+                    label: t('form.editParts'),
                     icon: Pencil,
                     onSelect: () => toggleParts(line.id, true),
                   },
@@ -354,7 +356,7 @@ export function RecipeForm({
               <SectionInput
                 id={line.id}
                 value={line.title}
-                label={`Section title, line ${i + 1}`}
+                label={t('form.sectionTitleLine', { n: i + 1 })}
                 error={errors[`ingredients.${i}.title`]}
                 onChange={(title) => updateIngredient(i, { title })}
               />
@@ -362,33 +364,33 @@ export function RecipeForm({
               <div className="space-y-2">
                 <div className="grid grid-cols-[4.5rem_5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[4.5rem_5.5rem_minmax(0,1fr)_minmax(0,0.8fr)]">
                   <Input
-                    aria-label={`Quantity, ingredient ${i + 1}`}
+                    aria-label={t('form.quantityN', { n: i + 1 })}
                     value={line.quantity ?? ''}
                     onChange={(e) => updateIngredient(i, { quantity: e.target.value })}
                   />
                   <Input
-                    aria-label={`Unit, ingredient ${i + 1}`}
+                    aria-label={t('form.unitN', { n: i + 1 })}
                     value={line.unit ?? ''}
                     onChange={(e) => updateIngredient(i, { unit: e.target.value })}
                   />
                   <Input
                     data-line-id={line.id}
-                    aria-label={`Ingredient ${i + 1}`}
+                    aria-label={t('form.ingredientN', { n: i + 1 })}
                     aria-invalid={errors[`ingredients.${i}.name`] ? true : undefined}
                     value={line.name}
                     onChange={(e) => updateIngredient(i, { name: e.target.value })}
                     className={errors[`ingredients.${i}.name`] ? 'border-danger' : undefined}
                   />
                   <Input
-                    aria-label={`Note, ingredient ${i + 1}`}
-                    placeholder="note"
+                    aria-label={t('form.noteN', { n: i + 1 })}
+                    placeholder={t('form.notePlaceholder')}
                     value={line.note ?? ''}
                     onChange={(e) => updateIngredient(i, { note: e.target.value })}
                     className="col-span-3 sm:col-span-1"
                   />
                 </div>
                 <Button variant="ghost" size="sm" onClick={() => toggleParts(line.id, false)}>
-                  Done editing parts
+                  {t('form.doneParts')}
                 </Button>
               </div>
             ) : (
@@ -415,7 +417,7 @@ export function RecipeForm({
             icon={Plus}
             onClick={() => set('ingredients', [...draft.ingredients, blankIngredient()])}
           >
-            Add ingredient
+            {t('form.addIngredient')}
           </Button>
           <Button
             variant="ghost"
@@ -428,7 +430,7 @@ export function RecipeForm({
               ])
             }
           >
-            Add section
+            {t('form.addSection')}
           </Button>
         </div>
       </section>
@@ -436,7 +438,7 @@ export function RecipeForm({
       <section aria-labelledby="steps-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="steps-heading" className="text-xl">
-            Steps
+            {t('form.steps')}
           </h2>
           <Button
             variant="ghost"
@@ -444,7 +446,7 @@ export function RecipeForm({
             icon={ClipboardPaste}
             onClick={() => setPasteTarget('steps')}
           >
-            Paste steps
+            {t('form.pasteSteps')}
           </Button>
         </div>
         <LineList
@@ -452,8 +454,8 @@ export function RecipeForm({
           onChange={(lines) => set('steps', lines)}
           describe={(line, i) =>
             line.kind === 'section'
-              ? `Section “${line.title || 'untitled'}”`
-              : `Step at line ${i + 1}`
+              ? t('form.sectionNamed', { title: line.title || t('form.untitled') })
+              : t('form.stepAtLine', { n: i + 1 })
           }
           renderLine={(line, i) => {
             if (line.kind === 'section') {
@@ -461,7 +463,7 @@ export function RecipeForm({
                 <SectionInput
                   id={line.id}
                   value={line.title}
-                  label={`Section title, line ${i + 1}`}
+                  label={t('form.sectionTitleLine', { n: i + 1 })}
                   error={errors[`steps.${i}.title`]}
                   onChange={(title) => updateStep(i, { title })}
                 />
@@ -478,7 +480,7 @@ export function RecipeForm({
                 </span>
                 <Textarea
                   data-line-id={line.id}
-                  aria-label={`Step ${stepNumber}`}
+                  aria-label={t('form.stepN', { n: stepNumber })}
                   value={line.text}
                   onChange={(e) => updateStep(i, { text: e.target.value })}
                   onKeyDown={(e) => {
@@ -496,7 +498,7 @@ export function RecipeForm({
                   maxLength={LIMITS.stepText}
                   rows={1}
                   enterKeyHint="next"
-                  placeholder={stepNumber === 1 ? 'Preheat the oven to 180 °C…' : undefined}
+                  placeholder={stepNumber === 1 ? t('form.stepPlaceholder') : undefined}
                   className={errors[`steps.${i}.text`] ? 'min-h-11 border-danger' : 'min-h-11'}
                 />
               </div>
@@ -510,7 +512,7 @@ export function RecipeForm({
             icon={Plus}
             onClick={() => set('steps', [...draft.steps, blankStep()])}
           >
-            Add step
+            {t('form.addStep')}
           </Button>
           <Button
             variant="ghost"
@@ -520,13 +522,13 @@ export function RecipeForm({
               set('steps', [...draft.steps, { kind: 'section', id: newId(), title: '' }])
             }
           >
-            Add section
+            {t('form.addSection')}
           </Button>
         </div>
       </section>
 
       <section className="space-y-4">
-        <Field label="Notes" help="Tips, swaps, what to do differently next time.">
+        <Field label={t('form.notes')} help={t('form.notesHelp')}>
           <Textarea
             value={draft.notes}
             onChange={(e) => set('notes', e.target.value)}
@@ -540,7 +542,7 @@ export function RecipeForm({
           suggestions={tagSuggestions}
           error={errors.tags ?? Object.entries(errors).find(([k]) => k.startsWith('tags.'))?.[1]}
         />
-        <Field label="Source" help="Optional. Where the recipe came from." error={errors.sourceUrl}>
+        <Field label={t('form.source')} help={t('form.sourceHelp')} error={errors.sourceUrl}>
           <Input
             value={draft.sourceUrl}
             onChange={(e) => set('sourceUrl', e.target.value)}
@@ -554,15 +556,15 @@ export function RecipeForm({
       <div className="sticky bottom-0 -mx-4 flex justify-end gap-3 border-t border-line bg-paper/90 px-4 py-3 backdrop-blur-md sm:mx-0 sm:rounded-xl sm:border sm:px-4">
         {dirty ? (
           <Button variant="ghost" onClick={() => guard.request(cancelHref)} disabled={pending}>
-            Cancel
+            {t('common.cancel')}
           </Button>
         ) : (
           <Link href={cancelHref as Route} className={buttonClassName({ variant: 'ghost' })}>
-            Cancel
+            {t('common.cancel')}
           </Link>
         )}
         <Button type="submit" pending={pending}>
-          {pending ? 'Saving…' : submitLabel}
+          {pending ? t('common.saving') : submitLabel}
         </Button>
       </div>
 
@@ -570,13 +572,13 @@ export function RecipeForm({
       <Dialog
         open={guard.target !== null}
         onClose={guard.stay}
-        title="Discard your changes?"
-        description="What you’ve changed here isn’t saved."
+        title={t('form.discardTitle')}
+        description={t('form.discardBody')}
         size="sm"
         footer={
           <>
             <Button variant="ghost" size="md" onClick={guard.stay} autoFocus>
-              Keep editing
+              {t('form.keepEditing')}
             </Button>
             <Button
               variant="danger"
@@ -586,7 +588,7 @@ export function RecipeForm({
                 guard.leave();
               }}
             >
-              Discard
+              {t('form.discard')}
             </Button>
           </>
         }
@@ -608,12 +610,13 @@ function SectionInput({
   error?: string;
   onChange: (value: string) => void;
 }) {
+  const t = useT();
   return (
     <Input
       data-line-id={id}
       aria-label={label}
       aria-invalid={error ? true : undefined}
-      placeholder="Section, e.g. For the sauce"
+      placeholder={t('form.sectionPlaceholder')}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       maxLength={80}
@@ -631,6 +634,7 @@ function PasteDialog({
   onClose: () => void;
   onAdd: (text: string) => void;
 }) {
+  const t = useT();
   const [text, setText] = useState('');
   const close = () => {
     setText('');
@@ -640,16 +644,12 @@ function PasteDialog({
     <Dialog
       open={target !== null}
       onClose={close}
-      title={target === 'steps' ? 'Paste steps' : 'Paste a list of ingredients'}
-      description={
-        target === 'steps'
-          ? 'Numbered lines or paragraphs each become a step. A line ending in “:” starts a section.'
-          : 'One ingredient per line, like “200 g flour, sifted”. A line ending in “:” starts a section. You can fix anything afterwards.'
-      }
+      title={target === 'steps' ? t('form.pasteSteps') : t('form.pasteIngredientsTitle')}
+      description={target === 'steps' ? t('form.pasteStepsHelp') : t('form.pasteIngredientsHelp')}
       footer={
         <>
           <Button variant="ghost" size="md" onClick={close}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button
             size="md"
@@ -659,13 +659,13 @@ function PasteDialog({
               setText('');
             }}
           >
-            Add
+            {t('form.add')}
           </Button>
         </>
       }
     >
       {target && (
-        <Field label={target === 'steps' ? 'Steps' : 'Ingredients'} hideLabel>
+        <Field label={target === 'steps' ? t('form.steps') : t('recipe.ingredients')} hideLabel>
           <Textarea
             value={text}
             onChange={(e) => setText(e.target.value)}

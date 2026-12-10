@@ -134,11 +134,15 @@ export type RecipeData = z.output<typeof recipeInputSchema>;
 /** Field path → message, for showing errors beside the right control. */
 export type FieldErrors = Record<string, string>;
 
-export function fieldErrors(error: z.ZodError): FieldErrors {
+/** Per-field messages; `localize` puts each in the reader's language (`t.text`). */
+export function fieldErrors(
+  error: z.ZodError,
+  localize: (message: string) => string = (message) => message
+): FieldErrors {
   const errors: FieldErrors = {};
   for (const issue of error.issues) {
     const key = issue.path.join('.');
-    errors[key] ??= issue.message;
+    errors[key] ??= localize(issue.message);
   }
   return errors;
 }

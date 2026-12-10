@@ -9,12 +9,14 @@ import { Button, buttonClassName } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/Toast';
+import { useT } from '@/lib/i18n/client';
 
 /** Edit and Delete, for the cookbook's owner and editors. */
 export function RecipeActions({ recipeId, title }: { recipeId: string; title: string }) {
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
   const { showToast } = useToast();
+  const t = useT();
 
   return (
     <div className="flex gap-2">
@@ -23,18 +25,18 @@ export function RecipeActions({ recipeId, title }: { recipeId: string; title: st
         className={buttonClassName({ variant: 'secondary', size: 'md' })}
       >
         <Icon icon={Pencil} size="sm" />
-        Edit
+        {t('common.edit')}
       </Link>
       <Button variant="danger-soft" size="md" icon={Trash2} onClick={() => setConfirming(true)}>
-        Delete
+        {t('common.delete')}
       </Button>
       <Dialog
         open={confirming}
         onClose={() => setConfirming(false)}
         busy={pending}
         size="sm"
-        title="Delete this recipe?"
-        description={`“${title}” is deleted for everyone in this cookbook. This can’t be undone.`}
+        title={t('recipe.deleteTitle')}
+        description={t('recipe.deleteBody', { title })}
         footer={
           <>
             <Button
@@ -44,7 +46,7 @@ export function RecipeActions({ recipeId, title }: { recipeId: string; title: st
               disabled={pending}
               autoFocus
             >
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               variant="danger"
@@ -60,7 +62,7 @@ export function RecipeActions({ recipeId, title }: { recipeId: string; title: st
                 })
               }
             >
-              {pending ? 'Deleting…' : 'Delete recipe'}
+              {pending ? t('common.deleting') : t('recipe.deleteButton')}
             </Button>
           </>
         }

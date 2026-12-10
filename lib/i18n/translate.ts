@@ -55,8 +55,22 @@ let REVERSE: Map<string, MessageKey> | undefined;
  * locale's language: found by its English text in the catalog, else returned
  * as it is. Keeps schemas free of the i18n layer.
  */
+const PATTERNS: [RegExp, MessageKey][] = [
+  [/^At most (\d+)$/, 'val.atMost'],
+  [/^At most (\d+) lines$/, 'val.atMostLines'],
+  [/^At most (\d+) steps$/, 'val.atMostSteps'],
+  [/^At most (\d+) photos$/, 'val.atMostPhotos'],
+  [/^At most (\d+) tags$/, 'val.atMostTags'],
+  [/^Keep tags under (\d+) characters$/, 'val.tagLength'],
+  [/^Keep it under (\d+) characters$/, 'val.keepUnder'],
+];
+
 export function localizeText(locale: Locale, text: string): string {
   if (locale === DEFAULT_LOCALE) return text;
+  for (const [pattern, key] of PATTERNS) {
+    const match = pattern.exec(text);
+    if (match) return translate(locale, key, { n: match[1] });
+  }
   if (!REVERSE) {
     REVERSE = new Map();
     for (const [key, value] of Object.entries(en) as [MessageKey, Message][]) {

@@ -12,6 +12,7 @@ import { moveStep, swipeDelta, type CookStep } from '@/lib/recipes/cookMode';
 import type { IngredientLine } from '@/lib/recipes/types';
 import { StepTimers } from './StepTimers';
 import { useWakeLock } from './useWakeLock';
+import { useT } from '@/lib/i18n/client';
 
 /** Places whose arrows and drags belong to them, not to step navigation. */
 const INTERACTIVE = 'dialog, input, textarea, select, [role="radiogroup"]';
@@ -41,6 +42,7 @@ export function CookMode({
   canLog,
   exitHref,
 }: CookModeProps) {
+  const t = useT();
   const [index, setIndex] = useState(0);
   const [showIngredients, setShowIngredients] = useState(false);
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -88,8 +90,8 @@ export function CookMode({
       <header className="flex items-center gap-2 border-b border-line px-3 py-2 sm:px-6">
         <Link
           href={exitHref as Route}
-          aria-label="Leave cook mode"
-          title="Leave cook mode"
+          aria-label={t('cookmode.leave')}
+          title={t('cookmode.leave')}
           className="inline-flex size-10 shrink-0 items-center justify-center rounded-md text-ink transition-colors hover:bg-surface-2"
         >
           <Icon icon={X} size="md" />
@@ -103,18 +105,20 @@ export function CookMode({
           aria-controls="cook-ingredients"
           onClick={() => setShowIngredients((open) => !open)}
         >
-          Ingredients
+          {t('recipe.ingredients')}
         </Button>
       </header>
 
       {count > 0 && (
         <div
           role="progressbar"
-          aria-label="Progress"
+          aria-label={t('cookmode.progress')}
           aria-valuemin={0}
           aria-valuemax={count}
           aria-valuenow={Math.min(index + 1, count)}
-          aria-valuetext={done ? 'Done' : `Step ${index + 1} of ${count}`}
+          aria-valuetext={
+            done ? t('cookmode.done') : t('cookmode.stepOf', { n: index + 1, total: count })
+          }
           className="h-1 bg-surface-2"
         >
           <div
@@ -128,7 +132,7 @@ export function CookMode({
         <section
           id="cook-ingredients"
           hidden={!showIngredients}
-          aria-label="Ingredients"
+          aria-label={t('recipe.ingredients')}
           className="absolute inset-0 z-10 overflow-y-auto bg-paper px-4 py-6 sm:px-6"
         >
           <div className="mx-auto max-w-2xl">
@@ -143,18 +147,18 @@ export function CookMode({
 
         <main className="mx-auto flex min-h-full max-w-3xl flex-col justify-center px-5 py-8 sm:px-8">
           {count === 0 ? (
-            <p className="text-center text-xl text-muted">This recipe has no steps yet.</p>
+            <p className="text-center text-xl text-muted">{t('cookmode.noSteps')}</p>
           ) : done ? (
             <div className="text-center">
-              <h1 className="text-4xl sm:text-5xl">All done</h1>
-              <p className="mt-3 text-xl text-muted">Enjoy it. Want to remember how it went?</p>
+              <h1 className="text-4xl sm:text-5xl">{t('cookmode.allDone')}</h1>
+              <p className="mt-3 text-xl text-muted">{t('cookmode.enjoy')}</p>
               <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                 {canLog && <CookLogButton recipeId={recipeId} />}
                 <Link
                   href={exitHref as Route}
                   className={buttonClassName({ variant: 'secondary', size: 'md' })}
                 >
-                  Back to the recipe
+                  {t('cookmode.backToRecipe')}
                 </Link>
               </div>
             </div>
@@ -166,7 +170,7 @@ export function CookMode({
                 </p>
               )}
               <h1 className="font-serif text-2xl font-semibold text-accent">
-                Step {step.number} of {count}
+                {t('cookmode.stepOf', { n: step.number, total: count })}
               </h1>
               <p className="mt-4 text-3xl leading-snug whitespace-pre-line sm:text-4xl sm:leading-snug">
                 {step.text}
@@ -184,7 +188,7 @@ export function CookMode({
 
       {count > 0 && (
         <nav
-          aria-label="Steps"
+          aria-label={t('cookmode.steps')}
           className="flex items-center justify-between gap-3 border-t border-line px-4 py-3 sm:px-6"
         >
           <Button
@@ -194,10 +198,10 @@ export function CookMode({
             disabled={index === 0}
             onClick={() => go(-1)}
           >
-            Back
+            {t('cookmode.back')}
           </Button>
           <Button size="lg" icon={ArrowRight} disabled={done} onClick={() => go(1)}>
-            {index === count - 1 ? 'Finish' : 'Next'}
+            {index === count - 1 ? t('cookmode.finish') : t('cookmode.next')}
           </Button>
         </nav>
       )}

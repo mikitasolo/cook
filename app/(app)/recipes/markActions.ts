@@ -6,9 +6,8 @@ import { getDb } from '@/db/client';
 import { can } from '@/lib/access';
 import { getRecipeForUser } from '@/lib/recipes/data';
 import { isMarkKind, setRecipeMark, type RecipeMarkKind } from '@/lib/recipes/marks';
+import { getT } from '@/lib/i18n/server';
 import { getCurrentUser } from '@/lib/session';
-
-const GONE = "This recipe isn't available any more.";
 
 export type MarkResult = { marks: RecipeMarkKind[] } | { error: string };
 
@@ -23,6 +22,7 @@ export async function setRecipeMarkAction(
 ): Promise<MarkResult> {
   const user = await getCurrentUser();
   if (!user) redirect('/sign-in');
+  const GONE = (await getT())('err.recipeGone');
   if (typeof recipeId !== 'string' || !isMarkKind(kind) || typeof on !== 'boolean') {
     return { error: GONE };
   }

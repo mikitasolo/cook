@@ -5,7 +5,7 @@ import { useEffect, useId, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
 import { Select } from '@/components/ui/Select';
-import { plural } from '@/lib/plural';
+import { useT } from '@/lib/i18n/client';
 import { LIMITS } from '@/lib/recipes/types';
 import { isConvertible, scaleFactor, type UnitSystem } from '@/lib/recipes/scale';
 import type { IngredientLine } from '@/lib/recipes/types';
@@ -25,15 +25,16 @@ export function ServingsStepper({
   onChange: (servings: number) => void;
 }) {
   const labelId = useId();
+  const t = useT();
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span id={labelId} className="text-sm font-medium">
-        Servings
+        {t('scale.servings')}
       </span>
       <div role="group" aria-labelledby={labelId} className="flex items-center gap-1">
         <IconButton
           icon={Minus}
-          label="Fewer servings"
+          label={t('scale.fewer')}
           variant="secondary"
           disabled={value <= 1}
           onClick={() => onChange(value - 1)}
@@ -46,7 +47,7 @@ export function ServingsStepper({
         </output>
         <IconButton
           icon={Plus}
-          label="More servings"
+          label={t('scale.more')}
           variant="secondary"
           disabled={value >= LIMITS.servings}
           onClick={() => onChange(value + 1)}
@@ -54,7 +55,7 @@ export function ServingsStepper({
       </div>
       {value !== base && (
         <Button variant="ghost" size="sm" onClick={() => onChange(base)}>
-          Back to {base}
+          {t('scale.back', { base })}
         </Button>
       )}
     </div>
@@ -88,6 +89,7 @@ export function ScaledIngredients({
   /** The recipe's title: when given, the list offers "Add to shopping list". */
   shopping?: { userId: string; title: string };
 }) {
+  const t = useT();
   const storageKey = `cook:scale:${recipeId}`;
   const [servings, setServings] = useState<number | null>(baseServings);
   const [system, setSystem] = useState<UnitSystem>('original');
@@ -140,15 +142,15 @@ export function ScaledIngredients({
           )}
           {canConvert && (
             <label className="flex items-center gap-3 text-sm font-medium">
-              Units
+              {t('scale.units')}
               <Select
                 value={system}
                 onChange={(e) => changeSystem(e.target.value as UnitSystem)}
                 className="h-10 min-w-0 flex-1"
               >
-                <option value="original">As written</option>
-                <option value="metric">Metric</option>
-                <option value="us">US (cups, oz)</option>
+                <option value="original">{t('scale.asWritten')}</option>
+                <option value="metric">{t('scale.metric')}</option>
+                <option value="us">{t('scale.us')}</option>
               </Select>
             </label>
           )}
@@ -157,8 +159,10 @@ export function ScaledIngredients({
       {(servings != null || system !== 'original') && (
         <p className="mb-3 hidden text-sm text-muted print:block">
           {[
-            servings != null ? `Serves ${plural(servings, 'person', 'people')}` : '',
-            system === 'metric' ? 'metric units' : system === 'us' ? 'US units' : '',
+            servings != null
+              ? t('recipe.servesPrint', { people: t('recipe.people', { count: servings }) })
+              : '',
+            system === 'metric' ? t('scale.metricNote') : system === 'us' ? t('scale.usNote') : '',
           ]
             .filter(Boolean)
             .join(', ')}
