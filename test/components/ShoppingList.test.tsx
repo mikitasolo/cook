@@ -10,7 +10,8 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 const { AddToShoppingList } = await import('@/components/recipes/AddToShoppingList');
 const { ShoppingList } = await import('@/components/shopping/ShoppingList');
 const { ToastProvider } = await import('@/components/ui/Toast');
-const { SHOPPING_LIST_KEY } = await import('@/lib/shoppingList');
+const { shoppingListKey } = await import('@/lib/shoppingList');
+const KEY = shoppingListKey('u1');
 
 const lines: IngredientLine[] = [
   { id: 'a', kind: 'item', quantity: '1', unit: 'cup', name: 'flour', note: null },
@@ -35,15 +36,15 @@ beforeEach(() => {
 function renderBoth(factor = 1) {
   return render(
     <ToastProvider>
-      <AddToShoppingList recipeTitle="Pancakes" lines={lines} factor={factor} />
-      <ShoppingList />
+      <AddToShoppingList userId="u1" recipeTitle="Pancakes" lines={lines} factor={factor} />
+      <ShoppingList userId="u1" />
     </ToastProvider>
   );
 }
 
 describe('shopping list', () => {
   it('starts empty with a way to find a recipe', () => {
-    render(<ShoppingList />);
+    render(<ShoppingList userId="u1" />);
     expect(screen.getByText('Nothing on your list yet')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Find a recipe' })).toHaveAttribute('href', '/');
   });
@@ -54,7 +55,7 @@ describe('shopping list', () => {
     expect(screen.getByText('Added 2 ingredients to your shopping list')).toBeInTheDocument();
     expect(screen.getByText(/2 cup/)).toBeInTheDocument();
     expect(screen.getAllByText('Pancakes')).toHaveLength(2);
-    expect(JSON.parse(localStorage.getItem(SHOPPING_LIST_KEY)!)).toHaveLength(2);
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toHaveLength(2);
     await userEvent.click(screen.getByRole('button', { name: 'View list' }));
     expect(push).toHaveBeenCalledWith('/shopping-list');
   });
@@ -64,7 +65,7 @@ describe('shopping list', () => {
     const add = screen.getByRole('button', { name: 'Add to shopping list' });
     await userEvent.click(add);
     await userEvent.click(add);
-    expect(JSON.parse(localStorage.getItem(SHOPPING_LIST_KEY)!)).toHaveLength(2);
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toHaveLength(2);
     expect(screen.getByText(/2 cup/)).toBeInTheDocument();
   });
 
@@ -102,9 +103,29 @@ describe('shopping list', () => {
     expect(screen.queryByRole('checkbox', { name: /eggs/ })).toBeNull();
   });
 
+  it('keeps each persons list apart on a shared browser', () => {
+    localStorage.setItem(
+      shoppingListKey('someone-else'),
+      JSON.stringify([
+        {
+          id: 'x',
+          name: 'secret',
+          quantity: null,
+          unit: null,
+          note: null,
+          checked: false,
+          from: [],
+        },
+      ])
+    );
+    render(<ShoppingList userId="u1" />);
+    expect(screen.queryByText('secret')).toBeNull();
+    expect(screen.getByText('Nothing on your list yet')).toBeInTheDocument();
+  });
+
   it('survives a corrupt saved list', () => {
-    localStorage.setItem(SHOPPING_LIST_KEY, '{oops');
-    render(<ShoppingList />);
+    localStorage.setItem(KEY, '{oops');
+    render(<ShoppingList userId="u1" />);
     expect(screen.getByText('Nothing on your list yet')).toBeInTheDocument();
   });
 });

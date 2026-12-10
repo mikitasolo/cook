@@ -50,8 +50,8 @@ function Row({
 }
 
 /** This browser's shopping list: tick things off in the shop, clear what's done. */
-export function ShoppingList() {
-  const { list, update } = useShoppingList();
+export function ShoppingList({ userId }: { userId: string }) {
+  const { list, update } = useShoppingList(userId);
   const [confirmClear, setConfirmClear] = useState(false);
 
   if (list === null) {

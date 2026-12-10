@@ -48,7 +48,7 @@
 
 ## Shopping list
 
-- **Per person, per browser, never in the database** (v1): the list is a JSON array in `localStorage` under `cook:shopping-list` (`lib/useShoppingList.ts`, validated on read by `parseShoppingList`; anything unreadable is an empty list). It holds ingredient text only, never a recipe id, so it can't leak a recipe someone later loses access to. A synced list would need a table that cascades with its owner.
+- **Per person, per browser, never in the database** (v1, keyed by user id so a shared browser never shows another person's list): the list is a JSON array in `localStorage` under `cook:shopping-list:<userId>` (`lib/useShoppingList.ts`, validated on read by `parseShoppingList`; anything unreadable is an empty list). It holds ingredient text only, never a recipe id, so it can't leak a recipe someone later loses access to. A synced list would need a table that cascades with its owner.
 - **Add** (`addRecipeToList`, `lib/shoppingList.ts`) takes the lines as scaled by the servings on screen (`displayAmount`, units as written). **Merge conservatively**: only the same name and note (case and spacing ignored), the same unit (plural and dots ignored, no conversion: g and kg stay apart) and both amounts numbers or ranges we parse, or both empty. Anything else is a separate line, so nothing typed is lost; a merged line that was ticked comes back unticked. At most 300 lines.
 - UI: "Add to shopping list" under the recipe's ingredients (`AddToShoppingList`), the basket link in the header, `/shopping-list` (`ShoppingList`): tick, remove, Clear ticked, Clear all (confirmed).
 

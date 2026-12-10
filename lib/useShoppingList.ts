@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useSyncExternalStore } from 'react';
-import { parseShoppingList, SHOPPING_LIST_KEY, type ShoppingItem } from './shoppingList';
+import { parseShoppingList, shoppingListKey, type ShoppingItem } from './shoppingList';
 
 const CHANGED = 'cook:shopping-list-changed';
 
@@ -14,18 +14,18 @@ function subscribe(onChange: () => void) {
   };
 }
 
-function readRaw(): string | null {
+function readRaw(key: string): string | null {
   try {
-    return localStorage.getItem(SHOPPING_LIST_KEY);
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
 /** Writes the list and tells every user of it in this tab (other tabs get `storage`). */
-function save(list: ShoppingItem[]): boolean {
+function save(key: string, list: ShoppingItem[]): boolean {
   try {
-    localStorage.setItem(SHOPPING_LIST_KEY, JSON.stringify(list));
+    localStorage.setItem(key, JSON.stringify(list));
   } catch {
     return false;
   }
@@ -38,15 +38,22 @@ function save(list: ShoppingItem[]): boolean {
  * browser has been read (the server render has no list). `update` returns
  * false when the browser refused to store it.
  */
-export function useShoppingList(): {
+export function useShoppingList(userId: string): {
   list: ShoppingItem[] | null;
   update: (change: (list: ShoppingItem[]) => ShoppingItem[]) => boolean;
 } {
   // The raw string is the snapshot: stable between reads, so no render loop.
-  const raw = useSyncExternalStore(subscribe, readRaw, () => undefined);
+  const key = shoppingListKey(userId);
+  const raw = useSyncExternalStore(
+    subscribe,
+    () => readRaw(key),
+    () => undefined
+  );
   const list = raw === undefined ? null : parseShoppingList(raw);
-  const update = useCallback((change: (list: ShoppingItem[]) => ShoppingItem[]) => {
-    return save(change(parseShoppingList(readRaw())));
-  }, []);
+  const update = useCallback(
+    (change: (list: ShoppingItem[]) => ShoppingItem[]) =>
+      save(key, change(parseShoppingList(readRaw(key)))),
+    [key]
+  );
   return { list, update };
 }

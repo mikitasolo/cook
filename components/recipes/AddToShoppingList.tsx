@@ -11,10 +11,12 @@ import { useShoppingList } from '@/lib/useShoppingList';
 
 /** Puts the ingredients as shown (at the chosen servings) on this browser's shopping list. */
 export function AddToShoppingList({
+  userId,
   recipeTitle,
   lines,
   factor,
 }: {
+  userId: string;
   recipeTitle: string;
   lines: IngredientLine[];
   /** The servings multiplier currently shown. */
@@ -22,7 +24,7 @@ export function AddToShoppingList({
 }) {
   const router = useRouter();
   const { showToast } = useToast();
-  const { update } = useShoppingList();
+  const { update } = useShoppingList(userId);
 
   const add = () => {
     let count = 0;
@@ -38,7 +40,9 @@ export function AddToShoppingList({
     showToast(
       count > 0
         ? `Added ${plural(count, 'ingredient')} to your shopping list`
-        : 'The shopping list is full',
+        : lines.some((line) => line.kind === 'item')
+          ? 'The shopping list is full'
+          : 'This recipe has no ingredients to add',
       count > 0
         ? { action: { label: 'View list', onClick: () => router.push('/shopping-list') } }
         : { tone: 'error' }

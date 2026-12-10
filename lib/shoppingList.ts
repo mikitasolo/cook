@@ -11,10 +11,12 @@ import type { IngredientLine } from './recipes/types';
  * text.
  */
 
-export const SHOPPING_LIST_KEY = 'cook:shopping-list';
+/** One list per signed-in person, so a shared browser never shows someone else's. */
+export const shoppingListKey = (userId: string) => `cook:shopping-list:${userId}`;
 /** A cap that keeps the stored list a reasonable size. */
 export const SHOPPING_LIST_MAX = 300;
 
+const FROM_MAX = 30;
 const text = (max: number) => z.string().max(max);
 
 export const shoppingItemSchema = z.object({
@@ -25,19 +27,22 @@ export const shoppingItemSchema = z.object({
   note: text(200).nullable(),
   checked: z.boolean(),
   /** Titles of the recipes this line came from. */
-  from: z.array(text(120)).max(30),
+  from: z.array(text(120)).max(FROM_MAX),
 });
 
 export type ShoppingItem = z.infer<typeof shoppingItemSchema>;
-
-const listSchema = z.array(shoppingItemSchema).max(SHOPPING_LIST_MAX);
 
 /** The stored text as a list; anything unreadable is an empty list. */
 export function parseShoppingList(raw: string | null | undefined): ShoppingItem[] {
   if (!raw) return [];
   try {
-    const parsed = listSchema.safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data : [];
+    const data: unknown = JSON.parse(raw);
+    if (!Array.isArray(data)) return [];
+    // One bad line is dropped, never the whole list.
+    return data.slice(0, SHOPPING_LIST_MAX).flatMap((entry) => {
+      const parsed = shoppingItemSchema.safeParse(entry);
+      return parsed.success ? [parsed.data] : [];
+    });
   } catch {
     return [];
   }
@@ -102,7 +107,9 @@ export function addRecipeToList(
       if (sum === undefined) continue;
       item.quantity = sum;
       item.checked = false;
-      if (!item.from.includes(recipeTitle)) item.from.push(recipeTitle);
+      if (!item.from.includes(recipeTitle) && item.from.length < FROM_MAX) {
+        item.from.push(recipeTitle);
+      }
       merged = true;
       break;
     }

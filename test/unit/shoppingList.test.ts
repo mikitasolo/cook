@@ -95,6 +95,13 @@ describe('addRecipeToList', () => {
     expect(first[0]).toMatchObject({ quantity: '1', from: ['A'] });
   });
 
+  it('stops adding recipe titles at the cap so the saved line stays readable', () => {
+    let list: ShoppingItem[] = [];
+    for (let i = 0; i < 35; i++) list = add(list, `Recipe ${i}`, [item('salt')]).list;
+    expect(list[0].from).toHaveLength(30);
+    expect(parseShoppingList(JSON.stringify(list))).toEqual(list);
+  });
+
   it('stops at the cap and says how many it took', () => {
     const many = Array.from({ length: 310 }, (_, i) => item(`thing ${i}`));
     const { list, added } = add([], 'A', many);
@@ -118,6 +125,10 @@ describe('parseShoppingList', () => {
   it('reads what was saved', () => {
     const { list } = add([], 'A', [item('a', '1')]);
     expect(parseShoppingList(JSON.stringify(list))).toEqual(list);
+  });
+  it('drops one bad line, not the whole list', () => {
+    const { list } = add([], 'A', [item('a', '1')]);
+    expect(parseShoppingList(JSON.stringify([{ id: 1 }, ...list]))).toEqual(list);
   });
   it('treats anything unreadable as an empty list', () => {
     expect(parseShoppingList(null)).toEqual([]);

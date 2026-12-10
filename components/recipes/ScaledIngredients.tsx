@@ -78,7 +78,7 @@ export function ScaledIngredients({
   baseServings,
   lines,
   tickKey,
-  shoppingTitle,
+  shopping,
 }: {
   recipeId: string;
   /** The servings the recipe is written for; the stepper is hidden without it. */
@@ -86,7 +86,7 @@ export function ScaledIngredients({
   lines: IngredientLine[];
   tickKey?: string;
   /** The recipe's title: when given, the list offers "Add to shopping list". */
-  shoppingTitle?: string;
+  shopping?: { userId: string; title: string };
 }) {
   const storageKey = `cook:scale:${recipeId}`;
   const [servings, setServings] = useState<number | null>(baseServings);
@@ -165,8 +165,13 @@ export function ScaledIngredients({
         </p>
       )}
       <IngredientChecklist lines={lines} storageKey={tickKey} factor={factor} system={system} />
-      {shoppingTitle && (
-        <AddToShoppingList recipeTitle={shoppingTitle} lines={lines} factor={factor} />
+      {shopping && (
+        <AddToShoppingList
+          userId={shopping.userId}
+          recipeTitle={shopping.title}
+          lines={lines}
+          factor={factor}
+        />
       )}
     </div>
   );
