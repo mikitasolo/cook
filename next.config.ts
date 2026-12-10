@@ -1,5 +1,6 @@
 import { withSentryConfig } from '@sentry/nextjs/config';
 import type { NextConfig } from 'next';
+import { sentryBrowserEnv } from './lib/sentry/browserEnv';
 
 const isDev = process.env.NODE_ENV !== 'production';
 
@@ -64,12 +65,10 @@ const nextConfig: NextConfig = {
     ],
     localPatterns: [{ pathname: '/api/local-uploads/**' }],
   },
-  // The browser's Sentry environment, fixed at build time: Vercel's VERCEL_ENV
-  // ("production" / "preview"), or empty locally, in CI and in E2E, where the
-  // browser SDK stays off (lib/sentry/config.ts).
-  env: {
-    NEXT_PUBLIC_SENTRY_ENVIRONMENT: process.env.VERCEL_ENV ?? '',
-  },
+  // The browser's Sentry DSN and environment, fixed at build time from the
+  // server's SENTRY_DSN and Vercel's VERCEL_ENV (lib/sentry/browserEnv.ts), so
+  // one variable turns on both halves.
+  env: sentryBrowserEnv(process.env),
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
