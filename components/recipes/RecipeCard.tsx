@@ -62,7 +62,7 @@ export function RecipeCard({
           {total != null && (
             <span className="inline-flex items-center gap-1">
               <Icon icon={Clock} size="sm" />
-              {formatMinutes(total)}
+              {formatMinutes(total, t)}
             </span>
           )}
           {recipe.stats.averageRating != null && (

@@ -50,11 +50,7 @@ export const tEn = translator('en');
 
 let REVERSE: Map<string, MessageKey> | undefined;
 
-/**
- * A fixed English sentence (a validation message from a schema, say) in the
- * locale's language: found by its English text in the catalog, else returned
- * as it is. Keeps schemas free of the i18n layer.
- */
+/** Schema messages that carry a number: matched by shape, the number passed on as `{n}`. */
 const PATTERNS: [RegExp, MessageKey][] = [
   [/^At most (\d+)$/, 'val.atMost'],
   [/^At most (\d+) lines$/, 'val.atMostLines'],
@@ -65,6 +61,11 @@ const PATTERNS: [RegExp, MessageKey][] = [
   [/^Keep it under (\d+) characters$/, 'val.keepUnder'],
 ];
 
+/**
+ * A fixed English sentence (a validation message from a schema, say) in the
+ * locale's language: found by its English text in the catalog, else returned
+ * as it is. Keeps schemas free of the i18n layer.
+ */
 export function localizeText(locale: Locale, text: string): string {
   if (locale === DEFAULT_LOCALE) return text;
   for (const [pattern, key] of PATTERNS) {

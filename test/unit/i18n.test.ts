@@ -94,6 +94,34 @@ describe('translated helpers', () => {
     expect(localizeText('en', 'At most 10 tags')).toBe('At most 10 tags');
   });
 
+  it('has a Russian text for every message the recipe and log schemas can give', async () => {
+    const { recipeInputSchema, fieldErrors } = await import('@/lib/recipes/types');
+    const bad = recipeInputSchema.safeParse({
+      title: '',
+      description: '',
+      notes: '',
+      sourceUrl: 'ftp://x',
+      cookMinutes: '',
+      servings: '0',
+      prepMinutes: -1,
+      ingredients: [
+        { kind: 'item', id: 'a', name: '', quantity: '', unit: '', note: '' },
+        { kind: 'section', id: 'b', title: '' },
+      ],
+      steps: [
+        { kind: 'step', id: 'c', text: '' },
+        { kind: 'section', id: 'd', title: '' },
+      ],
+      tags: [],
+      photos: [],
+    });
+    expect(bad.success).toBe(false);
+    if (bad.success) return;
+    const messages = Object.values(fieldErrors(bad.error));
+    expect(messages.length).toBeGreaterThan(3);
+    for (const message of messages) expect(localizeText('ru', message), message).not.toBe(message);
+  });
+
   it('writes durations, waits and plurals in the locale', () => {
     expect(formatMinutes(75, ruT)).toBe('1 ч 15 мин');
     expect(formatMinutes(45)).toBe('45 min');

@@ -1,13 +1,10 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import manifest from '@/app/manifest';
 
 describe('web app manifest', () => {
-  let m: Awaited<ReturnType<typeof manifest>>;
-  beforeAll(async () => {
-    m = await manifest();
-  });
+  const m = manifest();
 
   it('is an installable standalone app named Cook', () => {
     expect(m.name).toBe('Cook');

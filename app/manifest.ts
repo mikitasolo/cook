@@ -1,5 +1,4 @@
 import type { MetadataRoute } from 'next';
-import { getT } from '@/lib/i18n/server';
 
 // The web app manifest, served at /manifest.webmanifest. It makes Cook
 // installable (home screen, standalone window). Offline reading of the recipes
@@ -7,12 +6,12 @@ import { getT } from '@/lib/i18n/server';
 // sign-out. Colours are the light tokens (--paper in
 // app/globals.css); the dark theme colour is set per scheme in the layout's
 // viewport.
-export default async function manifest(): Promise<MetadataRoute.Manifest> {
+export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
     name: 'Cook',
     short_name: 'Cook',
-    description: (await getT())('meta.description'),
+    description: 'A private cookbook for your family.',
     start_url: '/',
     scope: '/',
     display: 'standalone',
