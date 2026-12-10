@@ -1,7 +1,8 @@
 import 'server-only';
-import { and, asc, eq, inArray, isNull, lt, notInArray, sql, sum } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lt, notInArray, or, sum, type SQL } from 'drizzle-orm';
 import type { Db } from '@/db/client';
-import { photos, recipes, type Photo } from '@/db/schema';
+import { cookbooks, cookLogs, photos, recipes, type Photo } from '@/db/schema';
+import { MAX_LOG_PHOTOS } from '@/lib/cookLog/input';
 
 /** A cover and up to ten more. */
 export const MAX_PHOTOS = 11;
@@ -63,72 +64,170 @@ export async function coverPhotos(db: Db, recipeIds: string[]): Promise<Map<stri
   return covers;
 }
 
+/** Each log entry's photos, in order, keyed by entry id (the cook log history). */
+export async function logPhotos(db: Db, logIds: string[]): Promise<Map<string, PhotoView[]>> {
+  const byLog = new Map<string, PhotoView[]>();
+  if (logIds.length === 0) return byLog;
+  const rows = await db
+    .select({ ...VIEW, cookLogId: photos.cookLogId })
+    .from(photos)
+    .where(inArray(photos.cookLogId, logIds))
+    .orderBy(asc(photos.position));
+  for (const { cookLogId, ...view } of rows) {
+    if (cookLogId) byLog.set(cookLogId, [...(byLog.get(cookLogId) ?? []), view]);
+  }
+  return byLog;
+}
+
 export class PhotoNotAttachable extends Error {}
 
-/** Already on this recipe, or an unattached upload by the actor. */
-function attachableBy(recipeId: string, actorId: string) {
-  return sql`(${photos.recipeId} = ${recipeId} or (${photos.recipeId} is null and ${photos.ownerId} = ${actorId}))`;
+/** What a photo is attached to: a recipe or a cook log entry, never both (CHECK). */
+type Parent = { recipeId: string } | { cookLogId: string };
+
+/** On neither a recipe nor a log entry: an upload no save has taken yet. */
+const UNATTACHED = and(isNull(photos.recipeId), isNull(photos.cookLogId)) as SQL;
+
+function onParent(parent: Parent) {
+  return 'recipeId' in parent
+    ? eq(photos.recipeId, parent.recipeId)
+    : eq(photos.cookLogId, parent.cookLogId);
+}
+
+/** Already on this parent, or an unattached upload by the actor. */
+function attachableBy(parent: Parent, actorId: string) {
+  return or(onParent(parent), and(UNATTACHED, eq(photos.ownerId, actorId)));
 }
 
 /**
- * Inside the recipe save's transaction: makes `photoIds`, in this order, the
- * recipe's photos. Each must be either already on this recipe or an
+ * Inside the save's transaction: makes `photoIds`, in this order, the
+ * parent's photos. Each must be either already on this parent or an
  * unattached upload by `actorId`; anything else (someone else's upload, a
- * photo on another recipe, an unknown id) refuses the whole save. Photos the
- * recipe had and no longer lists are deleted; their URLs are returned so the
- * caller frees the files once the transaction has committed.
+ * photo on another recipe or entry, an unknown id) refuses the whole save.
+ * Photos the parent had and no longer lists are deleted; their URLs are
+ * returned so the caller frees the files once the transaction has committed.
  */
-export async function setRecipePhotos(
+async function setPhotos(
   tx: Db,
-  { recipeId, actorId, photoIds }: { recipeId: string; actorId: string; photoIds: string[] }
+  parent: Parent,
+  actorId: string,
+  photoIds: string[],
+  max: number
 ): Promise<string[]> {
   const ids = [...new Set(photoIds)];
-  if (ids.length !== photoIds.length || ids.length > MAX_PHOTOS) throw new PhotoNotAttachable();
+  if (ids.length !== photoIds.length || ids.length > max) throw new PhotoNotAttachable();
   if (ids.length > 0) {
     const usable = await tx
       .select({ id: photos.id })
       .from(photos)
-      .where(and(inArray(photos.id, ids), attachableBy(recipeId, actorId)));
+      .where(and(inArray(photos.id, ids), attachableBy(parent, actorId)));
     if (usable.length !== ids.length) throw new PhotoNotAttachable();
     for (const [position, id] of ids.entries()) {
       // The check above isn't a lock: re-check in the write itself, so a photo
       // swept (or handed back) in between refuses the save instead of vanishing.
       const updated = await tx
         .update(photos)
-        .set({ recipeId, position })
-        .where(and(eq(photos.id, id), attachableBy(recipeId, actorId)))
+        .set({ ...parent, position })
+        .where(and(eq(photos.id, id), attachableBy(parent, actorId)))
         .returning({ id: photos.id });
       if (updated.length !== 1) throw new PhotoNotAttachable();
     }
   }
   const dropped = await tx
     .delete(photos)
-    .where(
-      ids.length
-        ? and(eq(photos.recipeId, recipeId), notInArray(photos.id, ids))
-        : eq(photos.recipeId, recipeId)
-    )
+    .where(ids.length ? and(onParent(parent), notInArray(photos.id, ids)) : onParent(parent))
     .returning({ url: photos.url });
   return dropped.map((row) => row.url);
 }
 
-/** The files of every photo on these recipes, collected before the recipes are deleted. */
-export async function photoUrlsOfRecipes(db: Db, recipeIds: string[]): Promise<string[]> {
-  if (recipeIds.length === 0) return [];
-  const rows = await db
-    .select({ url: photos.url })
-    .from(photos)
-    .where(inArray(photos.recipeId, recipeIds));
+/** A recipe's photos (the first is the cover), up to `MAX_PHOTOS`. See `setPhotos`. */
+export function setRecipePhotos(
+  tx: Db,
+  { recipeId, actorId, photoIds }: { recipeId: string; actorId: string; photoIds: string[] }
+): Promise<string[]> {
+  return setPhotos(tx, { recipeId }, actorId, photoIds, MAX_PHOTOS);
+}
+
+/**
+ * A cook log entry's photos, up to `MAX_LOG_PHOTOS`. See `setPhotos`. The
+ * caller has already checked that the actor may edit the entry
+ * (`canChangeLog`) and, for an existing entry, holds its lock (`lockCookLog`).
+ */
+export function setLogPhotos(
+  tx: Db,
+  { cookLogId, actorId, photoIds }: { cookLogId: string; actorId: string; photoIds: string[] }
+): Promise<string[]> {
+  return setPhotos(tx, { cookLogId }, actorId, photoIds, MAX_LOG_PHOTOS);
+}
+
+/*
+ * Deleting frees files after commit, so their URLs are collected first, inside
+ * the deleting transaction, after locking every row whose deletion cascades to
+ * photos. A save that attaches a photo either commits before the lock (and its
+ * photo is collected) or waits behind it (and then finds its parent gone): no
+ * photo can be attached between the collecting and the cascade, so no file is
+ * left in the store without a row.
+ */
+
+/** Locks a log entry for a save or a delete; false when it's gone. */
+export async function lockCookLog(tx: Db, logId: string): Promise<boolean> {
+  const rows = await tx
+    .select({ id: cookLogs.id })
+    .from(cookLogs)
+    .where(eq(cookLogs.id, logId))
+    .for('update');
+  return rows.length === 1;
+}
+
+/** In the deleting transaction: locks the entry, answers its photos' files. */
+export async function lockPhotoUrlsOfLog(tx: Db, logId: string): Promise<string[]> {
+  await lockCookLog(tx, logId);
+  const rows = await tx.select({ url: photos.url }).from(photos).where(eq(photos.cookLogId, logId));
   return rows.map((row) => row.url);
 }
 
-export async function photoUrlsOfCookbook(db: Db, cookbookId: string): Promise<string[]> {
-  const rows = await db
+/**
+ * In the deleting transaction: locks these recipes and their log entries,
+ * answers the files of every photo on them or on their entries.
+ */
+export async function lockPhotoUrlsOfRecipes(tx: Db, recipeIds: string[]): Promise<string[]> {
+  if (recipeIds.length === 0) return [];
+  await tx
+    .select({ id: recipes.id })
+    .from(recipes)
+    .where(inArray(recipes.id, recipeIds))
+    .for('update');
+  const logs = await tx
+    .select({ id: cookLogs.id })
+    .from(cookLogs)
+    .where(inArray(cookLogs.recipeId, recipeIds))
+    .for('update');
+  const logIds = logs.map((log) => log.id);
+  const rows = await tx
     .select({ url: photos.url })
     .from(photos)
-    .innerJoin(recipes, eq(recipes.id, photos.recipeId))
-    .where(eq(recipes.cookbookId, cookbookId));
+    .where(
+      logIds.length
+        ? or(inArray(photos.recipeId, recipeIds), inArray(photos.cookLogId, logIds))
+        : inArray(photos.recipeId, recipeIds)
+    );
   return rows.map((row) => row.url);
+}
+
+/** In the deleting transaction: locks the cookbook and everything in it, answers its photos' files. */
+export async function lockPhotoUrlsOfCookbook(tx: Db, cookbookId: string): Promise<string[]> {
+  await tx
+    .select({ id: cookbooks.id })
+    .from(cookbooks)
+    .where(eq(cookbooks.id, cookbookId))
+    .for('update');
+  const rows = await tx
+    .select({ id: recipes.id })
+    .from(recipes)
+    .where(eq(recipes.cookbookId, cookbookId));
+  return lockPhotoUrlsOfRecipes(
+    tx,
+    rows.map((row) => row.id)
+  );
 }
 
 /**
@@ -143,7 +242,7 @@ export async function releaseUnattachedPhoto(
 ): Promise<string | null> {
   const [row] = await db
     .delete(photos)
-    .where(and(eq(photos.id, photoId), eq(photos.ownerId, userId), isNull(photos.recipeId)))
+    .where(and(eq(photos.id, photoId), eq(photos.ownerId, userId), UNATTACHED))
     .returning({ url: photos.url });
   return row?.url ?? null;
 }
@@ -157,10 +256,10 @@ export const UNATTACHED_PHOTO_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const SWEEP_BATCH = 500;
 
 /**
- * Deletes uploads that were never saved onto a recipe (a closed tab, a crash)
+ * Deletes uploads that were never saved onto a recipe or a log entry (a closed tab, a crash)
  * once they are older than `UNATTACHED_PHOTO_TTL_MS`, oldest first, at most
  * `limit`. One conditional statement: the outer WHERE repeats both conditions,
- * so a row a recipe save attached meanwhile is re-checked under its row lock
+ * so a row a save attached meanwhile is re-checked under its row lock
  * and kept. Answers the deleted rows' URLs; the caller frees those files, and
  * only those, after this has committed.
  */
@@ -169,7 +268,8 @@ export async function sweepUnattachedPhotos(
   { now = new Date(), limit = SWEEP_BATCH }: { now?: Date; limit?: number } = {}
 ): Promise<string[]> {
   const cutoff = new Date(now.getTime() - UNATTACHED_PHOTO_TTL_MS);
-  const stale = and(isNull(photos.recipeId), lt(photos.createdAt, cutoff));
+  // Unattached means on neither a recipe nor a log entry (COOK-26).
+  const stale = and(UNATTACHED, lt(photos.createdAt, cutoff));
   const oldest = db
     .select({ id: photos.id })
     .from(photos)

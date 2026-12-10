@@ -1,8 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
+import sharp from 'sharp';
 import { signIn, uniqueEmail } from './auth';
 import { expect, test } from './fixtures';
 
-test('log a cook with a rating, see it in the history and on the card', async ({ page }) => {
+test('log a cook with a rating and a photo, see it in the history and on the card', async ({
+  page,
+}) => {
   await signIn(page, uniqueEmail('cooklog'), 'Olga Petrova');
   await page.getByRole('link', { name: 'My cookbook' }).click();
   await page.getByRole('link', { name: 'Add recipe' }).click();
@@ -15,6 +18,16 @@ test('log a cook with a rating, see it in the history and on the card', async ({
   const dialog = page.getByRole('dialog', { name: 'I cooked this' });
   await dialog.getByRole('radio', { name: /^4 of 5/ }).click();
   await dialog.getByRole('textbox', { name: 'Notes' }).fill('More cumin next time');
+  await dialog.getByLabel('Add photos').setInputFiles({
+    name: 'plov.jpg',
+    mimeType: 'image/jpeg',
+    buffer: await sharp({
+      create: { width: 900, height: 600, channels: 3, background: '#b5532a' },
+    })
+      .jpeg()
+      .toBuffer(),
+  });
+  await expect(dialog.getByRole('img', { name: 'Photo 1' })).toBeVisible();
 
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(
@@ -26,6 +39,7 @@ test('log a cook with a rating, see it in the history and on the card', async ({
   await expect(page.getByText(/Cooked once · last on/)).toBeVisible();
   await expect(page.getByText('Olga Petrova (you)')).toBeVisible();
   await expect(page.getByText('More cumin next time')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Photo 1 of 1, full size' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Entry actions' }).click();
   await page.getByRole('menuitem', { name: 'Edit' }).click();

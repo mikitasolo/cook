@@ -1,11 +1,17 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CookLogDialog } from '@/components/cookLog/CookLogDialog';
 import { RatingBadge, StarRating, Stars } from '@/components/ui/StarRating';
 import { ToastProvider } from '@/components/ui/Toast';
+
+vi.mock('next/image', () => ({
+  default: ({ src, alt }: { src: string; alt: string }) => <img src={src} alt={alt} />,
+}));
+
+afterEach(() => vi.unstubAllGlobals());
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function () {
@@ -77,7 +83,12 @@ describe('CookLogDialog', () => {
     await user.click(screen.getByRole('radio', { name: /^5 of 5/ }));
     await user.type(screen.getByRole('textbox', { name: 'Notes' }), 'More garlic');
     await user.click(screen.getByRole('button', { name: 'Add to the log' }));
-    expect(onSave).toHaveBeenCalledWith({ cookedOn: date.value, rating: 5, notes: 'More garlic' });
+    expect(onSave).toHaveBeenCalledWith({
+      cookedOn: date.value,
+      rating: 5,
+      notes: 'More garlic',
+      photos: [],
+    });
     expect(onClose).toHaveBeenCalled();
     expect(await screen.findByText('Added to the cook log')).toBeInTheDocument();
   });
@@ -93,6 +104,105 @@ describe('CookLogDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Add to the log' }));
     expect(await screen.findByText('That’s in the future')).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  function stubUploads() {
+    let n = 0;
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE') return new Response(null, { status: 204 });
+      n += 1;
+      const photo = { id: `p${n}`, url: `/p/p${n}.webp`, width: 10, height: 10 };
+      return new Response(JSON.stringify(photo), { status: 201 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+  const dish = () => new File(['x'], 'dish.jpg', { type: 'image/jpeg' });
+
+  it('sends uploaded photos with the entry and keeps them', async () => {
+    const fetchMock = stubUploads();
+    const { onSave, user } = setup();
+    await user.upload(screen.getByLabelText('Add photos'), dish());
+    expect(await screen.findByRole('img', { name: 'Photo 1' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add to the log' }));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ photos: [expect.objectContaining({ id: 'p1' })] })
+    );
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/photos/p1', expect.anything());
+  });
+
+  it('hands back uploads when closed without saving', async () => {
+    const fetchMock = stubUploads();
+    const { onClose, user } = setup();
+    await user.upload(screen.getByLabelText('Add photos'), dish());
+    await screen.findByRole('img', { name: 'Photo 1' });
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/photos/p1',
+      expect.objectContaining({ method: 'DELETE' })
+    );
+  });
+
+  it('takes at most three photos', async () => {
+    stubUploads();
+    const { user } = setup();
+    await user.upload(screen.getByLabelText('Add photos'), [dish(), dish(), dish()]);
+    expect(await screen.findByRole('img', { name: 'Photo 3' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Add photos')).not.toBeInTheDocument();
+    expect(screen.queryByText('Cover')).not.toBeInTheDocument();
+  });
+
+  // regression: the dialog stays mounted, so its draft kept the entry as it
+  // was when first opened; a second edit could drop a photo just saved.
+  it('starts each opening from the entry as it is now', async () => {
+    const props = {
+      onClose: vi.fn(),
+      title: 'Edit entry',
+      submitLabel: 'Save',
+      successMessage: 'Entry updated',
+      onSave: vi.fn<OnSave>(async () => ({ ok: true })),
+    };
+    const before = { cookedOn: '2026-12-01', rating: null, notes: 'First', photos: [] };
+    const after = { ...before, notes: 'Second' };
+    const { rerender } = render(
+      <ToastProvider>
+        <CookLogDialog open initial={before} {...props} />
+      </ToastProvider>
+    );
+    expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue('First');
+    rerender(
+      <ToastProvider>
+        <CookLogDialog open={false} initial={after} {...props} />
+      </ToastProvider>
+    );
+    rerender(
+      <ToastProvider>
+        <CookLogDialog open initial={after} {...props} />
+      </ToastProvider>
+    );
+    expect(screen.getByRole('textbox', { name: 'Notes' })).toHaveValue('Second');
+  });
+
+  it('holds the save while a photo is uploading', async () => {
+    let finish = () => {};
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            const photo = { id: 'p1', url: '/p/p1.webp', width: 10, height: 10 };
+            finish = () => resolve(new Response(JSON.stringify(photo), { status: 201 }));
+          })
+      )
+    );
+    const { user } = setup();
+    await user.upload(screen.getByLabelText('Add photos'), dish());
+    expect(screen.getByRole('button', { name: 'Add to the log' })).toBeDisabled();
+    finish();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Add to the log' })).toBeEnabled()
+    );
   });
 
   it('shows a general error when nothing points at a field', async () => {

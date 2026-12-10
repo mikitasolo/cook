@@ -1,4 +1,5 @@
 import { NotebookPen } from 'lucide-react';
+import Image from 'next/image';
 import { RatingBadge, Stars } from '@/components/ui/StarRating';
 import { Icon } from '@/components/ui/Icon';
 import type { CookbookRole } from '@/lib/access';
@@ -69,6 +70,28 @@ export function CookLogSection({ entries, stats, role, viewerId, currentYear }: 
                   {entry.notes && (
                     <p className="mt-1 whitespace-pre-line text-muted">{entry.notes}</p>
                   )}
+                  {entry.photos.length > 0 && (
+                    <ul className="mt-3 flex gap-2" aria-label="Photos">
+                      {entry.photos.map((photo, index) => (
+                        <li key={photo.id}>
+                          <a
+                            href={photo.url}
+                            target="_blank"
+                            rel="noopener"
+                            className="relative block size-20 overflow-hidden rounded-md bg-surface-2 sm:size-24"
+                          >
+                            <Image
+                              src={photo.url}
+                              alt={`Photo ${index + 1} of ${entry.photos.length}, full size`}
+                              fill
+                              sizes="96px"
+                              className="object-cover"
+                            />
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
                 {(canEdit || canDelete) && (
                   <CookLogEntryActions
@@ -77,6 +100,7 @@ export function CookLogSection({ entries, stats, role, viewerId, currentYear }: 
                       cookedOn: entry.cookedOn,
                       rating: entry.rating,
                       notes: entry.notes ?? '',
+                      photos: entry.photos,
                     }}
                     canEdit={canEdit}
                     canDelete={canDelete}

@@ -8,7 +8,7 @@ A private cookbook for your family: save recipes with their ingredients, steps a
 - Cookbooks: start with one, make more, rename, delete (typing the name to confirm); see the ones shared with you
 - Recipes: ingredients with sections, steps, times, servings, notes and a source; paste a whole ingredient list or method and it's split into lines; reorder by drag, keyboard or menu; tick off ingredients while cooking
 - Import a recipe from a web page: paste a link and the form fills in from the page's recipe data, for you to check before saving
-- Photos: a cover and up to 10 more per recipe, re-encoded on upload with location and camera data removed; uploads never saved onto a recipe are swept after a week
+- Photos: a cover and up to 10 more per recipe, re-encoded on upload with location and camera data removed; up to 3 on each cook log entry; uploads never saved onto a recipe or an entry are swept after a week
 - Tags on recipes (suggested from the cookbook's own); filter a cookbook by tag and sort by name, newest, last cooked or rating; search every cookbook you can open by name, ingredient or tag (Russian and English, ё = е)
 - Sharing: the owner makes an invite link (can view, or can also edit), sends it in any chat; people sign up through it and join. The owner changes roles, removes people and turns links off; members can leave
 - Recent activity on a shared cookbook's page: the last 10 recipes added, cooks logged (with the rating) and people who joined, by display name
@@ -16,7 +16,7 @@ A private cookbook for your family: save recipes with their ingredients, steps a
 - Scale and convert: change the servings on a recipe (or in cook mode) and the quantities follow, in nice fractions; view units as written, metric or US. Display only: the saved recipe never changes
 - Print a recipe: a clean black-on-white page with just the title, servings, ingredients and method, as scaled on screen
 - Copy a recipe to another cookbook you can add recipes to (yours, or one shared with you as an editor), from the recipe page's menu: a new, independent recipe; photos and the cook log stay with the original
-- Cook log: "I cooked this" with the date, a 1–5 rating and notes; every recipe keeps its history (who, when, how it went), times cooked and average rating, also shown on its card
+- Cook log: "I cooked this" with the date, a 1–5 rating, notes and up to 3 photos of how it came out; every recipe keeps its history (who, when, how it went), times cooked and average rating, also shown on its card
 - Light, dark or system theme
 - Installable: add Cook to a phone's home screen or install it on desktop; it opens in its own window with the Cook icon. There is no service worker, so cookbooks are never stored offline and private data stays on the server
 - Abuse protection: rate limits on sign-in links, photo uploads, invite links and recipe imports; a Cloudflare Turnstile bot check on sign-in

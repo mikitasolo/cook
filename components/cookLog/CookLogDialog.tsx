@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { PhotosEditor, releaseUpload } from '@/components/recipes/PhotosEditor';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { Field } from '@/components/ui/Field';
@@ -8,13 +9,15 @@ import { Input, Textarea } from '@/components/ui/Input';
 import { StarRating } from '@/components/ui/StarRating';
 import { useToast } from '@/components/ui/Toast';
 import { todayIn } from '@/lib/calendarDate';
-import { LOG_NOTES_MAX, type CookLogInput } from '@/lib/cookLog/input';
+import { LOG_NOTES_MAX, MAX_LOG_PHOTOS, type CookLogInput } from '@/lib/cookLog/input';
+import type { PhotoView } from '@/lib/photos/data';
 import type { FieldErrors } from '@/lib/recipes/types';
 
 export interface CookLogDraft {
   cookedOn: string;
   rating: number | null;
   notes: string;
+  photos: PhotoView[];
 }
 
 interface CookLogDialogProps {
@@ -29,7 +32,9 @@ interface CookLogDialogProps {
   ) => Promise<{ ok: true } | { ok: false; error: string; fieldErrors?: FieldErrors }>;
 }
 
-/** Log a cook, or edit an entry: when, how it went, notes for next time. */
+const EMPTY = (): CookLogDraft => ({ cookedOn: todayIn(), rating: null, notes: '', photos: [] });
+
+/** Log a cook, or edit an entry: when, how it went, notes for next time, a photo or three. */
 export function CookLogDialog({
   open,
   onClose,
@@ -40,18 +45,30 @@ export function CookLogDialog({
   onSave,
 }: CookLogDialogProps) {
   const today = todayIn();
-  const [draft, setDraft] = useState<CookLogDraft>(
-    initial ?? { cookedOn: today, rating: null, notes: '' }
-  );
+  const [draft, setDraft] = useState<CookLogDraft>(initial ?? EMPTY);
+  /** Uploaded in this dialog and not saved yet: handed back if it closes unsaved. */
+  const [fresh] = useState(() => new Set<string>());
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [pending, startTransition] = useTransition();
   const { showToast } = useToast();
 
+  // The dialog stays mounted between uses: start each opening from the entry
+  // as it is now (an edit saved a moment ago changed `initial`).
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setDraft(initial ?? EMPTY());
+      setErrors({});
+      setFormError(null);
+    }
+  }
+
   const close = () => {
-    setDraft(initial ?? { cookedOn: todayIn(), rating: null, notes: '' });
-    setErrors({});
-    setFormError(null);
+    for (const photo of draft.photos) if (fresh.has(photo.id)) releaseUpload(photo.id);
+    fresh.clear();
     onClose();
   };
 
@@ -59,6 +76,7 @@ export function CookLogDialog({
     startTransition(async () => {
       const result = await onSave(draft);
       if (result.ok) {
+        fresh.clear();
         close();
         showToast(successMessage);
       } else {
@@ -115,11 +133,21 @@ export function CookLogDialog({
               rows={3}
             />
           </Field>
+          <PhotosEditor
+            value={draft.photos}
+            onChange={(photos) => setDraft((current) => ({ ...current, photos }))}
+            fresh={fresh}
+            onUploaded={(id) => fresh.add(id)}
+            max={MAX_LOG_PHOTOS}
+            cover={false}
+            compact
+            onUploadingChange={setUploading}
+          />
           <div className="flex justify-end gap-3">
             <Button variant="ghost" size="md" onClick={close} disabled={pending}>
               Cancel
             </Button>
-            <Button type="submit" size="md" pending={pending}>
+            <Button type="submit" size="md" pending={pending} disabled={uploading}>
               {pending ? 'Saving…' : submitLabel}
             </Button>
           </div>

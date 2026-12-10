@@ -2,7 +2,7 @@
 
 import { ImagePlus, LoaderCircle, Star, X } from 'lucide-react';
 import Image from 'next/image';
-import { useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
@@ -24,24 +24,65 @@ interface PhotosEditorProps {
   /** Ids uploaded in this form and not saved yet: removing one hands it back. */
   fresh: Set<string>;
   onUploaded: (id: string) => void;
+  /** How many it takes: a recipe's 11 by default, a cook log entry's 3. */
+  max?: number;
+  /** A recipe's first photo is its cover; a log entry's photos are just photos. */
+  cover?: boolean;
+  /** Smaller heading, for a dialog. */
+  compact?: boolean;
+  /** Told when uploads start and finish, so a form can hold its save meanwhile. */
+  onUploadingChange?: (uploading: boolean) => void;
 }
 
 /**
- * The recipe's photos. The first is the cover. Uploads start as soon as files
- * are picked; each can be made the cover or removed.
+ * A recipe's or a log entry's photos. On a recipe the first is the cover.
+ * Uploads start as soon as files are picked; each can be removed (and on a
+ * recipe made the cover).
  */
-export function PhotosEditor({ value, onChange, fresh, onUploaded }: PhotosEditorProps) {
+export function PhotosEditor({
+  value,
+  onChange,
+  fresh,
+  onUploaded,
+  max = MAX_PHOTOS,
+  cover = true,
+  compact = false,
+  onUploadingChange,
+}: PhotosEditorProps) {
   const [uploading, setUploading] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const headingId = useId();
   const { showToast } = useToast();
-  const room = MAX_PHOTOS - value.length - uploading;
+  const room = max - value.length - uploading;
+  // The list as last changed, so an upload finishing later builds on removals
+  // made meanwhile instead of the list it started from.
+  const latest = useRef(value);
+  const mounted = useRef(false);
+  useEffect(() => {
+    latest.current = value;
+  }, [value]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    onUploadingChange?.(uploading > 0);
+  }, [uploading, onUploadingChange]);
+
+  const change = (photos: PhotoView[]) => {
+    latest.current = photos;
+    onChange(photos);
+  };
 
   const upload = async (files: File[]) => {
     const batch = files.slice(0, Math.max(0, room));
     if (files.length > batch.length)
-      showToast(`A recipe can have ${MAX_PHOTOS} photos.`, { tone: 'error' });
+      showToast(cover ? `A recipe can have ${max} photos.` : `Up to ${max} photos.`, {
+        tone: 'error',
+      });
     setUploading((n) => n + batch.length);
-    let photos = value;
     for (const file of batch) {
       const body = new FormData();
       body.set('file', file);
@@ -49,9 +90,13 @@ export function PhotosEditor({ value, onChange, fresh, onUploaded }: PhotosEdito
         const res = await fetch('/api/photos', { method: 'POST', body });
         const answer = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(answer.error ?? 'Couldn’t upload that photo.');
-        photos = [...photos, answer as PhotoView];
+        if (!mounted.current) {
+          // The form closed while this was uploading: nothing will save it.
+          releaseUpload(answer.id);
+          continue;
+        }
         onUploaded(answer.id);
-        onChange(photos);
+        change([...latest.current, answer as PhotoView]);
       } catch (error) {
         showToast(error instanceof Error ? error.message : 'Couldn’t upload that photo.', {
           tone: 'error',
@@ -63,17 +108,19 @@ export function PhotosEditor({ value, onChange, fresh, onUploaded }: PhotosEdito
   };
 
   const remove = (photo: PhotoView) => {
-    onChange(value.filter((p) => p.id !== photo.id));
+    change(latest.current.filter((p) => p.id !== photo.id));
     if (fresh.has(photo.id)) releaseUpload(photo.id);
   };
 
   return (
-    <section aria-labelledby="photos-heading" className="space-y-3">
+    <section aria-labelledby={headingId} className="space-y-3">
       <div>
-        <h2 id="photos-heading" className="text-xl">
+        <h2 id={headingId} className={compact ? 'font-sans text-sm font-medium' : 'text-xl'}>
           Photos
         </h2>
-        <p className="mt-1 text-sm text-muted">The first one is the cover. Up to {MAX_PHOTOS}.</p>
+        <p className="mt-1 text-sm text-muted">
+          {cover ? `The first one is the cover. Up to ${max}.` : `Optional. Up to ${max}.`}
+        </p>
       </div>
       <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
         {value.map((photo, index) => (
@@ -83,23 +130,23 @@ export function PhotosEditor({ value, onChange, fresh, onUploaded }: PhotosEdito
           >
             <Image
               src={photo.url}
-              alt={index === 0 ? 'Cover photo' : `Photo ${index + 1}`}
+              alt={cover && index === 0 ? 'Cover photo' : `Photo ${index + 1}`}
               fill
               sizes="(min-width: 640px) 160px, 33vw"
               className="object-cover"
             />
-            {index === 0 && (
+            {cover && index === 0 && (
               <span className="absolute bottom-1.5 left-1.5 rounded-full bg-ink/70 px-2 py-0.5 text-xs font-medium text-paper">
                 Cover
               </span>
             )}
             <div className="absolute top-1.5 right-1.5 flex gap-1">
-              {index > 0 && (
+              {cover && index > 0 && (
                 <button
                   type="button"
                   aria-label={`Make photo ${index + 1} the cover`}
                   title="Make cover"
-                  onClick={() => onChange([photo, ...value.filter((p) => p.id !== photo.id)])}
+                  onClick={() => change([photo, ...value.filter((p) => p.id !== photo.id)])}
                   className="inline-flex size-8 items-center justify-center rounded-full bg-ink/70 text-paper hover:bg-ink/85"
                 >
                   <Icon icon={Star} size="sm" />
@@ -107,7 +154,9 @@ export function PhotosEditor({ value, onChange, fresh, onUploaded }: PhotosEdito
               )}
               <button
                 type="button"
-                aria-label={index === 0 ? 'Remove cover photo' : `Remove photo ${index + 1}`}
+                aria-label={
+                  cover && index === 0 ? 'Remove cover photo' : `Remove photo ${index + 1}`
+                }
                 title="Remove"
                 onClick={() => remove(photo)}
                 className="inline-flex size-8 items-center justify-center rounded-full bg-ink/70 text-paper hover:bg-ink/85"

@@ -7,7 +7,7 @@ import { getDb } from '@/db/client';
 import { authorizeCookbook } from '@/lib/access';
 import { confirmsName, cookbookNameSchema } from '@/lib/cookbookName';
 import { createCookbook, deleteCookbook, renameCookbook } from '@/lib/cookbooks';
-import { photoUrlsOfCookbook } from '@/lib/photos/data';
+import { lockPhotoUrlsOfCookbook } from '@/lib/photos/data';
 import { getPhotoStorage } from '@/lib/photos/storage';
 import { getCurrentUser } from '@/lib/session';
 
@@ -68,8 +68,12 @@ export async function deleteCookbookAction(
     return { error: 'Type the cookbook’s name exactly to delete it' };
   }
 
-  const files = await photoUrlsOfCookbook(db, cookbookId);
-  await deleteCookbook(db, cookbookId);
+  // Every recipe's and log entry's photos; rows cascade, files go after commit.
+  const files = await db.transaction(async (tx) => {
+    const urls = await lockPhotoUrlsOfCookbook(tx, cookbookId);
+    await deleteCookbook(tx, cookbookId);
+    return urls;
+  });
   await getPhotoStorage().remove(files);
   revalidatePath('/');
   redirect('/');
