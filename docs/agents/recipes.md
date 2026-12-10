@@ -24,6 +24,13 @@
 
 - The recipe page is for a phone in a kitchen: `text-lg` ingredients and steps, numbered steps, ingredients you can tick off (screen-only state, not saved), facts (serves, prep, cook, total) in one row. On wide screens ingredients stay in a sticky left column.
 
+## Cook mode
+
+- `/recipes/[id]/cook` (`components/cookMode/`): opened through `getRecipeForUser` like the recipe page (not found → 404); anyone who can read the recipe may use it, and the final "I cooked this" shows only if they can `log`. Entry point is the "Cook mode" link on the recipe page.
+- One step per screen (`buildCookSteps`, `moveStep`, `swipeDelta` in `lib/recipes/cookMode.ts`); ← / → and swipes move (arrows are ignored inside dialogs and form controls); the screen after the last step is "All done".
+- **Client-only state, never saved to the database**: ingredient ticks live in `localStorage` under `cook:ticks:<recipeId>`, shared with the recipe page's `IngredientChecklist` (`storageKey`). Timers are in memory.
+- `detectTimers` offers a timer for each duration in a step ("20 minutes", "10–15 min", "1½ hours", Russian units); a range takes its longer end. `useWakeLock` asks for a Screen Wake Lock, re-asks when the tab is shown again, and does nothing where unsupported or refused.
+
 ## Cook log
 
 - **`cook_logs`**: one row per time a recipe was made: `cooked_on` (a calendar date, Postgres `date`, `lib/calendarDate.ts`), optional `rating` 1–5 (CHECK), optional notes. Deleted with the recipe; if the cook's account goes the entry stays, shown as "Someone" (`user_id` SET NULL).

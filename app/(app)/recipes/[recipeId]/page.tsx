@@ -1,4 +1,4 @@
-import { ChevronLeft, ExternalLink } from 'lucide-react';
+import { ChevronLeft, CookingPot, ExternalLink } from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -8,6 +8,7 @@ import { IngredientChecklist } from '@/components/recipes/IngredientChecklist';
 import { PhotoGallery } from '@/components/recipes/PhotoGallery';
 import { RecipeActions } from '@/components/recipes/RecipeActions';
 import { TagChips } from '@/components/recipes/TagChips';
+import { buttonClassName } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { getDb } from '@/db/client';
 import { can } from '@/lib/access';
@@ -79,6 +80,15 @@ export default async function RecipePage({ params }: Props) {
           {recipe.description && <p className="mt-3 text-lg text-muted">{recipe.description}</p>}
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">
+          {steps.some((line) => line.kind === 'step') && (
+            <Link
+              href={`/recipes/${recipe.id}/cook` as Route}
+              className={buttonClassName({ variant: 'secondary', size: 'md' })}
+            >
+              <Icon icon={CookingPot} size="sm" className="mr-2" />
+              Cook mode
+            </Link>
+          )}
           {can(access.role, 'log') && <CookLogButton recipeId={recipe.id} />}
           {can(access.role, 'editRecipes') && (
             <RecipeActions recipeId={recipe.id} title={recipe.title} />
@@ -117,7 +127,10 @@ export default async function RecipePage({ params }: Props) {
             Ingredients
           </h2>
           {recipe.ingredients.length > 0 ? (
-            <IngredientChecklist lines={recipe.ingredients} />
+            <IngredientChecklist
+              lines={recipe.ingredients}
+              storageKey={`cook:ticks:${recipe.id}`}
+            />
           ) : (
             <p className="text-muted">No ingredients listed.</p>
           )}
