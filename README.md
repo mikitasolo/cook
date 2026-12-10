@@ -7,7 +7,7 @@ A private cookbook for your family: save recipes with their ingredients, steps a
 - Sign in with a magic link (no passwords); pick the name your family sees on first sign-in
 - Cookbooks: start with one, make more, rename, delete (typing the name to confirm); see the ones shared with you
 - Recipes: ingredients with sections, steps, times, servings, notes and a source; paste a whole ingredient list or method and it's split into lines; reorder by drag, keyboard or menu; tick off ingredients while cooking
-- Import a recipe from a web page: paste a link and the form fills in from the page's recipe data, for you to check before saving
+- Import a recipe from a web page: paste a link and the form fills in from the page's recipe data, its photo included (copied to Cook, never linked), for you to check before saving
 - Photos: a cover and up to 10 more per recipe, re-encoded on upload with location and camera data removed; up to 3 on each cook log entry; uploads never saved onto a recipe or an entry are swept after a week
 - Tags on recipes (suggested from the cookbook's own); filter a cookbook by tag and sort by name, newest, last cooked or rating; search every cookbook you can open by name, ingredient or tag (Russian and English, ё = е)
 - Sharing: the owner makes an invite link (can view, or can also edit), sends it in any chat; people sign up through it and join. The owner changes roles, removes people and turns links off; members can leave

@@ -7,6 +7,8 @@ import {
   fitToLimits,
   jsonLdBlocks,
   recipeFromHtml,
+  recipeImageUrl,
+  recipePageFromHtml,
 } from '@/lib/recipeImport/jsonLd';
 import { recipeInputSchema } from '@/lib/recipes/types';
 
@@ -99,6 +101,73 @@ describe('recipeFromHtml', () => {
     })}</script>`;
     const recipe = recipeFromHtml(html, 'https://x.example/');
     expect(recipe).toMatchObject({ servings: '', prepMinutes: '', cookMinutes: '' });
+  });
+});
+
+describe('recipePageFromHtml', () => {
+  it('answers the recipe and its image address, which stays out of the recipe', () => {
+    const found = recipePageFromHtml(fixture('graph.html'), 'https://blog.example/borscht', ids());
+    expect(found?.imageUrl).toBe('https://blog.example/borscht.jpg');
+    expect(found?.recipe.title).toBe("Grandma's borscht");
+    expect(JSON.stringify(found?.recipe)).not.toContain('borscht.jpg');
+  });
+
+  it('answers null when there is no recipe', () => {
+    expect(recipePageFromHtml(fixture('no-recipe.html'), 'https://x.example/')).toBeNull();
+  });
+});
+
+describe('recipeImageUrl', () => {
+  const PAGE = 'https://blog.example/recipes/borscht';
+
+  it('reads a URL, an ImageObject, or a list of either', () => {
+    expect(recipeImageUrl('https://cdn.example/a.jpg', PAGE)).toBe('https://cdn.example/a.jpg');
+    expect(recipeImageUrl({ '@type': 'ImageObject', url: 'https://cdn.example/b.jpg' }, PAGE)).toBe(
+      'https://cdn.example/b.jpg'
+    );
+    expect(recipeImageUrl({ contentUrl: 'https://cdn.example/c.jpg' }, PAGE)).toBe(
+      'https://cdn.example/c.jpg'
+    );
+    expect(recipeImageUrl(['https://cdn.example/1.jpg', 'https://cdn.example/2.jpg'], PAGE)).toBe(
+      'https://cdn.example/1.jpg'
+    );
+  });
+
+  it('takes the largest listed by its stated size, else the first', () => {
+    expect(
+      recipeImageUrl(
+        [
+          { url: 'https://cdn.example/s.jpg', width: 300, height: 200 },
+          { url: 'https://cdn.example/l.jpg', width: '1200', height: { value: 800 } },
+          { url: 'https://cdn.example/m.jpg', width: 800, height: 600 },
+        ],
+        PAGE
+      )
+    ).toBe('https://cdn.example/l.jpg');
+    expect(
+      recipeImageUrl(
+        ['https://cdn.example/first.jpg', { url: 'https://cdn.example/sized.jpg', width: 10 }],
+        PAGE
+      )
+    ).toBe('https://cdn.example/first.jpg');
+  });
+
+  it('resolves a relative address against the page', () => {
+    expect(recipeImageUrl('/img/borscht.jpg', PAGE)).toBe('https://blog.example/img/borscht.jpg');
+  });
+
+  it('skips addresses that aren’t https, and answers null when none is left', () => {
+    expect(
+      recipeImageUrl(
+        ['http://cdn.example/a.jpg', 'data:image/png;base64,AAAA', 'https://cdn.example/ok.jpg'],
+        PAGE
+      )
+    ).toBe('https://cdn.example/ok.jpg');
+    expect(recipeImageUrl('javascript:alert(1)', PAGE)).toBeNull();
+    expect(recipeImageUrl(undefined, PAGE)).toBeNull();
+    expect(recipeImageUrl([], PAGE)).toBeNull();
+    expect(recipeImageUrl({ width: 10 }, PAGE)).toBeNull();
+    expect(recipeImageUrl(42, PAGE)).toBeNull();
   });
 });
 

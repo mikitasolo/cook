@@ -66,6 +66,8 @@ interface RecipeFormProps {
   tagSuggestions?: string[];
   /** `initial` isn't saved anywhere yet (an import): leaving asks first from the start. */
   startDirty?: boolean;
+  /** Photos in `initial` that are unsaved uploads (an import's photo): let go, they're handed back. */
+  freshPhotoIds?: string[];
 }
 
 export function RecipeForm({
@@ -75,6 +77,7 @@ export function RecipeForm({
   submitLabel,
   tagSuggestions = [],
   startDirty = false,
+  freshPhotoIds,
 }: RecipeFormProps) {
   const [draft, setDraft] = useState<RecipeDraft>(() => ({
     ...initial,
@@ -88,7 +91,7 @@ export function RecipeForm({
   const [pasteTarget, setPasteTarget] = useState<'ingredients' | 'steps' | null>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
   // Photos uploaded in this form and not saved yet: handed back if let go.
-  const [fresh] = useState(() => new Set<string>());
+  const [fresh] = useState(() => new Set<string>(freshPhotoIds));
   const saving = useRef(false);
 
   const dirty = useMemo(

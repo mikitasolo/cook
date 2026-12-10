@@ -6,7 +6,9 @@ import type { ImportRecipeResult } from '@/app/(app)/recipes/importActions';
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
+import type { PhotoView } from '@/lib/photos/data';
 import type { FieldErrors } from '@/lib/recipes/types';
+import { releaseUpload } from './PhotosEditor';
 import { EMPTY_DRAFT, RecipeForm, type RecipeDraft } from './RecipeForm';
 
 interface NewRecipeProps {
@@ -30,8 +32,11 @@ export function NewRecipe({ importRecipe, onSave, cancelHref, tagSuggestions }: 
     <div className="space-y-10">
       <ImportFromWeb
         importRecipe={importRecipe}
-        onImported={(recipe) => {
-          setInitial({ ...EMPTY_DRAFT, ...recipe });
+        onImported={(recipe, photo) => {
+          // Another import replaces the form: the last import's photo goes back
+          // (a no-op if it was already removed).
+          initial.photos.forEach((previous) => releaseUpload(previous.id));
+          setInitial({ ...EMPTY_DRAFT, ...recipe, photos: photo ? [photo] : [] });
           setFormKey((key) => key + 1);
         }}
       />
@@ -43,6 +48,7 @@ export function NewRecipe({ importRecipe, onSave, cancelHref, tagSuggestions }: 
         submitLabel="Save recipe"
         tagSuggestions={tagSuggestions}
         startDirty={formKey > 0}
+        freshPhotoIds={initial.photos.map((photo) => photo.id)}
       />
     </div>
   );
@@ -53,7 +59,10 @@ export function ImportFromWeb({
   onImported,
 }: {
   importRecipe: NewRecipeProps['importRecipe'];
-  onImported: (recipe: Extract<ImportRecipeResult, { ok: true }>['recipe']) => void;
+  onImported: (
+    recipe: Extract<ImportRecipeResult, { ok: true }>['recipe'],
+    photo: PhotoView | null
+  ) => void;
 }) {
   const [url, setUrl] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -79,10 +88,11 @@ export function ImportFromWeb({
             result = { ok: false, error: 'Couldn’t import that page. Try again in a moment.' };
           }
           if (result.ok) {
-            onImported(result.recipe);
+            onImported(result.recipe, result.photo ?? null);
             setImported(
               `Filled in from ${result.host}.` +
                 (result.shortened ? ' Some long parts were shortened to fit.' : '') +
+                (result.photoNote ? ` ${result.photoNote}` : '') +
                 ' Check everything before you save.'
             );
             setUrl('');

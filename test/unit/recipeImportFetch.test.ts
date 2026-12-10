@@ -4,8 +4,11 @@ import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import {
   decode,
+  fetchRecipeImage,
   fetchRecipePage,
   httpsHop,
+  isPhotoType,
+  MAX_IMAGE_BYTES,
   MAX_REDIRECTS,
   PageFetchError,
   publicLookup,
@@ -181,6 +184,127 @@ describe('fetchRecipePage', () => {
       throw Object.assign(new Error('getaddrinfo ENOTFOUND'), { code: 'ENOTFOUND' });
     };
     expect(await failure(fetchRecipePage('https://nowhere.example/', { hop }))).toBe('unreachable');
+  });
+});
+
+describe('fetchRecipeImage', () => {
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+  const image = (overrides: Partial<HopResponse> & { text?: string | Buffer } = {}) =>
+    page({ contentType: 'image/jpeg', text: JPEG, ...overrides });
+
+  it('fetches an https image as bytes, asking for photo types only', async () => {
+    const accepts: (string | undefined)[] = [];
+    const hop: Hop = async (_url, _signal, accept) => {
+      accepts.push(accept);
+      return image();
+    };
+    const result = await fetchRecipeImage('https://cdn.example/borscht.jpg', { hop });
+    expect(result.bytes.equals(JPEG)).toBe(true);
+    expect(result.url.href).toBe('https://cdn.example/borscht.jpg');
+    expect(accepts).toEqual([expect.stringMatching(/^image\//)]);
+    expect(accepts[0]).not.toMatch(/svg|\*\/\*/);
+  });
+
+  it('keeps asking a page for HTML', async () => {
+    const accepts: (string | undefined)[] = [];
+    const hop: Hop = async (_url, _signal, accept) => {
+      accepts.push(accept);
+      return page();
+    };
+    await fetchRecipePage('https://example.com/', { hop });
+    expect(accepts).toEqual([expect.stringMatching(/^text\/html/)]);
+  });
+
+  it.each(['image/png', 'image/webp', 'image/avif', 'IMAGE/JPEG; charset=binary'])(
+    'reads %s',
+    async (contentType) => {
+      const { hop } = fakeHop({ 'https://cdn.example/a': () => image({ contentType }) });
+      await expect(fetchRecipeImage('https://cdn.example/a', { hop })).resolves.toBeTruthy();
+    }
+  );
+
+  it.each([
+    'image/svg+xml',
+    'text/html',
+    'application/octet-stream',
+    'image/tiff',
+    'image/gif',
+    null,
+  ])('refuses content type %s without reading it', async (contentType) => {
+    const body = Readable.from([JPEG]);
+    const { hop } = fakeHop({
+      'https://cdn.example/a': () => image({ contentType, body }),
+    });
+    expect(await failure(fetchRecipeImage('https://cdn.example/a', { hop }))).toBe('not-image');
+    expect(body.destroyed).toBe(true);
+  });
+
+  it('refuses a page fetch that answers an image, and an image fetch that answers a page', async () => {
+    const { hop } = fakeHop({
+      'https://example.com/page': () => image(),
+      'https://example.com/pic': () => page(),
+    });
+    expect(await failure(fetchRecipePage('https://example.com/page', { hop }))).toBe('not-html');
+    expect(await failure(fetchRecipeImage('https://example.com/pic', { hop }))).toBe('not-image');
+  });
+
+  it('caps an image at the upload size by default', async () => {
+    expect(MAX_IMAGE_BYTES).toBe(10 * 1024 * 1024);
+    const { hop } = fakeHop({
+      'https://cdn.example/big.jpg': () => image({ text: Buffer.alloc(MAX_IMAGE_BYTES + 1) }),
+    });
+    expect(await failure(fetchRecipeImage('https://cdn.example/big.jpg', { hop }))).toBe(
+      'too-large'
+    );
+  });
+
+  it('caps the decompressed image, not the wire size', async () => {
+    const bomb = gzipSync(Buffer.alloc(5_000_000));
+    const { hop } = fakeHop({
+      'https://cdn.example/a.jpg': () => image({ text: bomb, contentEncoding: 'gzip' }),
+    });
+    expect(
+      await failure(fetchRecipeImage('https://cdn.example/a.jpg', { hop, maxBytes: 100_000 }))
+    ).toBe('too-large');
+  });
+
+  it('refuses a private or non-https image address before any request', async () => {
+    const { hop, asked } = fakeHop({});
+    expect(await failure(fetchRecipeImage('https://10.0.0.5/a.jpg', { hop }))).toBe('blocked');
+    expect(await failure(fetchRecipeImage('https://[::1]/a.jpg', { hop }))).toBe('blocked');
+    expect(await failure(fetchRecipeImage('http://cdn.example/a.jpg', { hop }))).toBe('invalid');
+    expect(await failure(fetchRecipeImage('data:image/png;base64,AAAA', { hop }))).toBe('invalid');
+    expect(asked).toEqual([]);
+  });
+
+  it('re-checks every redirect target, never following one to a private address', async () => {
+    const { hop, asked } = fakeHop({
+      'https://cdn.example/a.jpg': () => redirect('https://169.254.169.254/latest/meta-data'),
+    });
+    expect(await failure(fetchRecipeImage('https://cdn.example/a.jpg', { hop }))).toBe('blocked');
+    expect(asked).toEqual(['https://cdn.example/a.jpg']);
+  });
+
+  it(`stops after ${MAX_REDIRECTS} redirects`, async () => {
+    const routes: Record<string, () => HopResponse> = {};
+    for (let i = 0; i <= MAX_REDIRECTS; i++) {
+      routes[`https://cdn.example/${i}`] = () => redirect(`https://cdn.example/${i + 1}`);
+    }
+    const { hop } = fakeHop(routes);
+    expect(await failure(fetchRecipeImage('https://cdn.example/0', { hop }))).toBe(
+      'too-many-redirects'
+    );
+  });
+});
+
+describe('isPhotoType', () => {
+  it('allows the four photo formats only', () => {
+    expect(isPhotoType('image/jpeg')).toBe(true);
+    expect(isPhotoType('image/webp; q=1')).toBe(true);
+    expect(isPhotoType('image/svg+xml')).toBe(false);
+    expect(isPhotoType('image/jpeg-but-not')).toBe(false);
+    expect(isPhotoType('')).toBe(false);
+    expect(isPhotoType(null)).toBe(false);
   });
 });
 

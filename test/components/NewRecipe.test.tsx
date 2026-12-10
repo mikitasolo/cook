@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ImportRecipeResult } from '@/app/(app)/recipes/importActions';
 import { NewRecipe } from '@/components/recipes/NewRecipe';
 import type { RecipeDraft } from '@/components/recipes/RecipeForm';
 import { ToastProvider } from '@/components/ui/Toast';
+import type { PhotoView } from '@/lib/photos/data';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('next/image', () => ({
+  default: ({ src, alt }: { src: string; alt: string }) => <img src={src} alt={alt} />,
+}));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>
@@ -24,11 +28,14 @@ beforeAll(() => {
     this.removeAttribute('open');
   };
 });
+afterEach(() => vi.unstubAllGlobals());
 
 const imported: Extract<ImportRecipeResult, { ok: true }> = {
   ok: true,
   shortened: false,
   host: 'blog.example',
+  photo: null,
+  photoNote: null,
   recipe: {
     title: 'Borscht',
     description: 'Deep red',
@@ -138,5 +145,83 @@ describe('NewRecipe import', () => {
     await user.click(screen.getByRole('button', { name: 'Import' }));
     expect(screen.getByText('Paste a web address starting with https://')).toBeInTheDocument();
     expect(importRecipe).not.toHaveBeenCalled();
+  });
+});
+
+describe('NewRecipe import with the page’s photo', () => {
+  const photo = (id: string): PhotoView => ({ id, url: `/p/${id}.webp`, width: 10, height: 10 });
+  const releases = () => {
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) => new Response(null, { status: 204 })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    return () =>
+      fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE').map(([url]) => url);
+  };
+
+  async function importOnce(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(screen.getByLabelText('Import from a web page'), 'https://blog.example/b');
+    await user.click(screen.getByRole('button', { name: 'Import' }));
+    await screen.findByDisplayValue('Borscht');
+  }
+
+  it('puts the re-hosted photo in the form as the cover and saves it by id', async () => {
+    const { onSave, user } = setup({ ...imported, photo: photo('ph1') });
+    await importOnce(user);
+    expect(screen.getByAltText('Cover photo')).toHaveAttribute('src', '/p/ph1.webp');
+    await user.click(screen.getByRole('button', { name: 'Save recipe' }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ photos: [photo('ph1')] }));
+  });
+
+  it('hands the imported photo back when it is removed before saving', async () => {
+    const released = releases();
+    const { user } = setup({ ...imported, photo: photo('ph1') });
+    await importOnce(user);
+    await user.click(screen.getByRole('button', { name: 'Remove cover photo' }));
+    expect(screen.queryByAltText('Cover photo')).not.toBeInTheDocument();
+    expect(released()).toEqual(['/api/photos/ph1']);
+  });
+
+  it('hands the imported photo back when the draft is discarded', async () => {
+    const released = releases();
+    const { user } = setup({ ...imported, photo: photo('ph1') });
+    await importOnce(user);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(released()).toEqual(['/api/photos/ph1']);
+  });
+
+  it('hands the last import’s photo back when another import replaces the form', async () => {
+    const released = releases();
+    const importRecipe = vi
+      .fn<(url: string) => Promise<ImportRecipeResult>>()
+      .mockResolvedValueOnce({ ...imported, photo: photo('ph1') })
+      .mockResolvedValueOnce({ ...imported, photo: photo('ph2') });
+    render(
+      <ToastProvider>
+        <NewRecipe
+          importRecipe={importRecipe}
+          onSave={vi.fn()}
+          cancelHref="/cookbooks/c1"
+          tagSuggestions={[]}
+        />
+      </ToastProvider>
+    );
+    const user = userEvent.setup();
+    await importOnce(user);
+    await user.type(screen.getByLabelText('Import from a web page'), 'https://blog.example/c');
+    await user.click(screen.getByRole('button', { name: 'Import' }));
+    expect(await screen.findByAltText('Cover photo')).toHaveAttribute('src', '/p/ph2.webp');
+    expect(released()).toEqual(['/api/photos/ph1']);
+  });
+
+  it('fills the form without a photo, and says so, when the photo didn’t come', async () => {
+    const note = 'The page’s photo couldn’t be brought over. You can add one below.';
+    const { user } = setup({ ...imported, photoNote: note });
+    await importOnce(user);
+    expect(screen.queryByAltText('Cover photo')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(`Filled in from blog.example. ${note} Check everything before you save.`)
+    ).toHaveAttribute('role', 'status');
   });
 });
