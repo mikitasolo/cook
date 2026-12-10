@@ -9,6 +9,7 @@ import { plural } from '@/lib/plural';
 import { LIMITS } from '@/lib/recipes/types';
 import { isConvertible, scaleFactor, type UnitSystem } from '@/lib/recipes/scale';
 import type { IngredientLine } from '@/lib/recipes/types';
+import { AddToShoppingList } from './AddToShoppingList';
 import { IngredientChecklist } from './IngredientChecklist';
 
 const SYSTEMS: UnitSystem[] = ['original', 'metric', 'us'];
@@ -77,12 +78,15 @@ export function ScaledIngredients({
   baseServings,
   lines,
   tickKey,
+  shopping,
 }: {
   recipeId: string;
   /** The servings the recipe is written for; the stepper is hidden without it. */
   baseServings: number | null;
   lines: IngredientLine[];
   tickKey?: string;
+  /** The recipe's title: when given, the list offers "Add to shopping list". */
+  shopping?: { userId: string; title: string };
 }) {
   const storageKey = `cook:scale:${recipeId}`;
   const [servings, setServings] = useState<number | null>(baseServings);
@@ -161,6 +165,14 @@ export function ScaledIngredients({
         </p>
       )}
       <IngredientChecklist lines={lines} storageKey={tickKey} factor={factor} system={system} />
+      {shopping && (
+        <AddToShoppingList
+          userId={shopping.userId}
+          recipeTitle={shopping.title}
+          lines={lines}
+          factor={factor}
+        />
+      )}
     </div>
   );
 }

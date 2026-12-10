@@ -151,6 +151,7 @@ export default async function RecipePage({ params }: Props) {
               baseServings={recipe.servings}
               lines={recipe.ingredients}
               tickKey={`cook:ticks:${recipe.id}`}
+              shopping={{ userId: user.id, title: recipe.title }}
             />
           ) : (
             <p className="text-muted">No ingredients listed.</p>

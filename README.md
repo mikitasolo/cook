@@ -15,6 +15,7 @@ A private cookbook for your family: save recipes with their ingredients, steps a
 - Cook mode: a full-screen, one-step-at-a-time view of a recipe (`/recipes/<id>/cook`) with big type, ← / → or swipe to move, ingredient ticks, one-tap timers for durations in a step, the screen kept awake where the browser allows, and "I cooked this" at the end
 - Scale and convert: change the servings on a recipe (or in cook mode) and the quantities follow, in nice fractions; view units as written, metric or US. Display only: the saved recipe never changes
 - Print a recipe: a clean black-on-white page with just the title, servings, ingredients and method, as scaled on screen
+- Shopping list: add a recipe's ingredients (at the servings on screen) to a list kept in this browser, merging the same ingredient in the same unit; tick off, clear ticked, clear all (`/shopping-list`)
 - Copy a recipe to another cookbook you can add recipes to (yours, or one shared with you as an editor), from the recipe page's menu: a new, independent recipe; photos and the cook log stay with the original
 - Cook log: "I cooked this" with the date, a 1–5 rating and notes; every recipe keeps its history (who, when, how it went), times cooked and average rating, also shown on its card
 - Light, dark or system theme

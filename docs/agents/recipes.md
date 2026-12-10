@@ -46,6 +46,12 @@
 - **Format** (`formatNumber`): nice fractions (⅛ ¼ ⅓ ⅜ ½ ⅝ ⅔ ¾ ⅞, "1½") under 10, halves to 20, whole numbers above; a quantity written with a decimal comma comes back as decimals.
 - **Units**: metric (g kg ml l) and US (tsp tbsp fl oz cup oz lb) in English and Russian abbreviations (г, кг, мл, л, ч. л., ст. л., стакан, фунт…). Converting picks the unit that fits the amount (1000 ml → l, 4 tbsp → ¼ cup); a unit of the chosen system is only scaled; unknown units are scaled, never converted. Add aliases to `ALIASES`.
 
+## Shopping list
+
+- **Per person, per browser, never in the database** (v1, keyed by user id so a shared browser never shows another person's list): the list is a JSON array in `localStorage` under `cook:shopping-list:<userId>` (`lib/useShoppingList.ts`, validated on read by `parseShoppingList`; anything unreadable is an empty list). It holds ingredient text only, never a recipe id, so it can't leak a recipe someone later loses access to. A synced list would need a table that cascades with its owner.
+- **Add** (`addRecipeToList`, `lib/shoppingList.ts`) takes the lines as scaled by the servings on screen (`displayAmount`, units as written). **Merge conservatively**: only the same name and note (case and spacing ignored), the same unit (plural and dots ignored, no conversion: g and kg stay apart) and both amounts numbers or ranges we parse, or both empty. Anything else is a separate line, so nothing typed is lost; a merged line that was ticked comes back unticked. At most 300 lines.
+- UI: "Add to shopping list" under the recipe's ingredients (`AddToShoppingList`), the basket link in the header, `/shopping-list` (`ShoppingList`): tick, remove, Clear ticked, Clear all (confirmed).
+
 ## Cook mode
 
 - `/recipes/[id]/cook` (`components/cookMode/`): opened through `getRecipeForUser` like the recipe page (not found → 404); anyone who can read the recipe may use it, and the final "I cooked this" shows only if they can `log`. Entry point is the "Cook mode" link on the recipe page.
