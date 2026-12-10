@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Logo } from '@/components/Logo';
-import { Search } from 'lucide-react';
+import { Search, ShoppingBasket } from 'lucide-react';
 import { Icon } from '@/components/ui/Icon';
 import { AccountMenu } from './AccountMenu';
 
@@ -19,6 +19,14 @@ export function AppHeader({ name }: { name: string }) {
             className="inline-flex size-10 items-center justify-center rounded-full text-ink hover:bg-surface-2"
           >
             <Icon icon={Search} size="md" />
+          </Link>
+          <Link
+            href="/shopping-list"
+            aria-label="Shopping list"
+            title="Shopping list"
+            className="inline-flex size-10 items-center justify-center rounded-full text-ink hover:bg-surface-2"
+          >
+            <Icon icon={ShoppingBasket} size="md" />
           </Link>
           <AccountMenu name={name} />
         </div>

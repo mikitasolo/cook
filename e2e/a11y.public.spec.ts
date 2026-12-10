@@ -50,5 +50,14 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Save recipe' }).click();
     await page.getByRole('heading', { level: 1, name: 'Tea' }).waitFor();
     await expectNoSeriousViolations(page);
+    // The shopping list, empty and with a line on it.
+    await page.getByRole('link', { name: 'Shopping list' }).click();
+    await page.getByText('Nothing on your list yet').waitFor();
+    await expectNoSeriousViolations(page);
+    await page.goBack();
+    await page.getByRole('button', { name: 'Add to shopping list' }).click();
+    await page.getByRole('link', { name: 'Shopping list' }).click();
+    await page.getByRole('checkbox', { name: /water/ }).check();
+    await expectNoSeriousViolations(page);
   });
 }
