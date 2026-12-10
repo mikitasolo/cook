@@ -6,7 +6,6 @@ import type { CookbookRole } from '@/lib/access';
 import { formatCalendarDate } from '@/lib/calendarDate';
 import { canChangeLog, type CookLogEntry, type CookStats } from '@/lib/cookLog/data';
 import { initials } from '@/lib/initials';
-import { plural } from '@/lib/plural';
 import { CookLogEntryActions } from './CookLogEntryActions';
 import { tEn, type Translate } from '@/lib/i18n/translate';
 

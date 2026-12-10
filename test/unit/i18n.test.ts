@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { negotiateLocale, resolveLocale } from '@/lib/i18n/config';
 import { en, type MessageKey } from '@/lib/i18n/messages/en';
 import { ru } from '@/lib/i18n/messages/ru';
-import { translate } from '@/lib/i18n/translate';
+import { formatCalendarDate } from '@/lib/calendarDate';
+import { localizeText, translate, translator } from '@/lib/i18n/translate';
+import { retryAfterText } from '@/lib/rateLimit';
+import { formatMinutes } from '@/lib/recipes/format';
 
 describe('translate', () => {
   it('looks a message up in the locale and fills placeholders', () => {
@@ -77,5 +80,33 @@ describe('locale negotiation', () => {
     expect(resolveLocale('ru', 'en')).toBe('ru');
     expect(resolveLocale('xx', 'ru')).toBe('ru');
     expect(resolveLocale(undefined, 'ru')).toBe('ru');
+  });
+});
+
+describe('translated helpers', () => {
+  const ruT = translator('ru');
+
+  it('translates a schema message by its English text, numbers included', () => {
+    expect(localizeText('ru', 'Give the recipe a name')).toBe('Введите название рецепта');
+    expect(localizeText('ru', 'At most 10 tags')).toBe('Максимум тегов: 10');
+    expect(localizeText('ru', 'Keep it under 60 characters')).toBe('Максимум символов: 60');
+    expect(localizeText('ru', 'Something unknown')).toBe('Something unknown');
+    expect(localizeText('en', 'At most 10 tags')).toBe('At most 10 tags');
+  });
+
+  it('writes durations, waits and plurals in the locale', () => {
+    expect(formatMinutes(75, ruT)).toBe('1 ч 15 мин');
+    expect(formatMinutes(45)).toBe('45 min');
+    expect(retryAfterText(20, ruT)).toBe('через минуту');
+    expect(retryAfterText(121, ruT)).toBe('через 3 минуты');
+    expect(retryAfterText(300, ruT)).toBe('через 5 минут');
+    expect(ruT('recipe.people', { count: 2 })).toBe('2 человека');
+    expect(ruT('recipe.people', { count: 5 })).toBe('5 человек');
+    expect(ruT('recipe.people', { count: 21 })).toBe('21 человек');
+  });
+
+  it('formats calendar dates in the locale', () => {
+    expect(formatCalendarDate('2026-12-09', 2025, 'en')).toBe('9 Dec 2026');
+    expect(formatCalendarDate('2026-12-09', 2026, 'ru')).toMatch(/9 дек/);
   });
 });

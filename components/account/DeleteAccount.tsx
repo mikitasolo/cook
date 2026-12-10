@@ -8,7 +8,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { Field } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
 import { confirmsAccountDeletion, DELETE_ACCOUNT_PHRASE } from '@/lib/accountDeletion';
-import { plural } from '@/lib/plural';
+import { useT } from '@/lib/i18n/client';
 
 export interface OwnedCookbookItem {
   id: string;
@@ -21,6 +21,7 @@ export interface OwnedCookbookItem {
  * goes with the account, the shared ones first-class, and asks for a phrase.
  */
 export function DeleteAccount({ ownedCookbooks }: { ownedCookbooks: OwnedCookbookItem[] }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const [state, formAction, pending] = useActionState<DeleteAccountState, FormData>(
@@ -38,13 +39,13 @@ export function DeleteAccount({ ownedCookbooks }: { ownedCookbooks: OwnedCookboo
   return (
     <>
       <Button variant="danger-soft" size="md" icon={Trash2} onClick={() => setOpen(true)}>
-        Delete account
+        {t('account.delete')}
       </Button>
       <Dialog
         open={open}
         onClose={close}
-        title="Delete your account?"
-        description="This can’t be undone. Download your data first if you want a copy."
+        title={t('account.deleteTitle')}
+        description={t('account.deleteBody')}
         busy={pending}
         size="sm"
       >
@@ -52,19 +53,14 @@ export function DeleteAccount({ ownedCookbooks }: { ownedCookbooks: OwnedCookboo
           <form action={formAction} className="space-y-5 pb-3">
             {ownedCookbooks.length > 0 ? (
               <div className="text-sm">
-                <p>
-                  {ownedCookbooks.length === 1
-                    ? 'Your cookbook is deleted, with every recipe, photo and cook log in it:'
-                    : 'Your cookbooks are deleted, with every recipe, photo and cook log in them:'}
-                </p>
+                <p>{ownedCookbooks.length === 1 ? t('account.ownOne') : t('account.ownMany')}</p>
                 <ul className="mt-2 space-y-1">
                   {ownedCookbooks.map((cookbook) => (
                     <li key={cookbook.id} className="flex flex-wrap gap-x-2">
                       <span className="font-medium [overflow-wrap:anywhere]">{cookbook.name}</span>
                       {cookbook.memberCount > 0 && (
                         <span className="text-danger">
-                          also gone for the {plural(cookbook.memberCount, 'person', 'people')} it’s
-                          shared with
+                          {t('account.alsoGone', { count: cookbook.memberCount })}
                         </span>
                       )}
                     </li>
@@ -72,14 +68,11 @@ export function DeleteAccount({ ownedCookbooks }: { ownedCookbooks: OwnedCookboo
                 </ul>
               </div>
             ) : (
-              <p className="text-sm">You don’t own any cookbooks.</p>
+              <p className="text-sm">{t('account.ownNone')}</p>
             )}
-            <p className="text-sm text-muted">
-              Recipes and cooks you added to other people’s cookbooks stay there, shown as added by
-              “Someone”. You’re signed out everywhere.
-            </p>
+            <p className="text-sm text-muted">{t('account.stay')}</p>
             <Field
-              label={`Type “${DELETE_ACCOUNT_PHRASE}” to confirm`}
+              label={t('account.typePhrase', { phrase: DELETE_ACCOUNT_PHRASE })}
               error={state === dismissed ? null : state.error}
             >
               <Input
@@ -92,7 +85,7 @@ export function DeleteAccount({ ownedCookbooks }: { ownedCookbooks: OwnedCookboo
             </Field>
             <div className="flex justify-end gap-3">
               <Button variant="ghost" size="md" onClick={close} disabled={pending} autoFocus>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button
                 type="submit"
@@ -101,7 +94,7 @@ export function DeleteAccount({ ownedCookbooks }: { ownedCookbooks: OwnedCookboo
                 pending={pending}
                 disabled={!confirmsAccountDeletion(typed)}
               >
-                {pending ? 'Deleting…' : 'Delete my account'}
+                {pending ? t('common.deleting') : t('account.deleteMine')}
               </Button>
             </div>
           </form>

@@ -187,8 +187,6 @@ export const en = {
   'err.gone': "This cookbook isn't available any more.",
   'err.ownerOnly': 'Only the owner can do that.',
   'val.giveName': 'Give it a name',
-  'val.keepUnder60': 'Keep it under 60 characters',
-  'val.lettersNumbers': 'Use letters, numbers and spaces',
   'val.enterName': 'Enter a name',
   'cookbook.addRecipe': 'Add recipe',
   'cookbook.share': 'Share',
@@ -470,8 +468,6 @@ export const en = {
   'form.pasteIngredientsHelp':
     'One ingredient per line, like “200 g flour, sifted”. A line ending in “:” starts a section. You can fix anything afterwards.',
   'form.add': 'Add',
-  'form.ingredientsField': 'Ingredients',
-  'lines.reorder': 'Reorder {name}',
   'lines.drag': 'Drag, or use the arrow keys',
   'lines.actions': '{name} actions',
   'lines.moveUp': 'Move up',
@@ -583,6 +579,30 @@ export const en = {
   'signIn.err.email': 'Enter an email address like name@example.com',
   'signIn.err.bot': 'We couldn’t check that you’re not a bot. Try again, or reload the page.',
   'signIn.err.send': "We couldn't send the email. Try again in a minute.",
+
+  // Shopping list and account (COOK-35)
+  'account.signedInAs': 'Signed in as {name}',
+  'account.data': 'Your data',
+  'account.dataBody':
+    'A file with your cookbooks, their recipes and cook logs, and what you’ve added to cookbooks shared with you. Photos are listed by link.',
+  'account.download': 'Download your data',
+  'account.delete': 'Delete account',
+  'account.deleteLead':
+    'Deletes your account and the cookbooks you own, for everyone they’re shared with.',
+  'account.deleteTitle': 'Delete your account?',
+  'account.deleteBody': 'This can’t be undone. Download your data first if you want a copy.',
+  'account.ownOne': 'Your cookbook is deleted, with every recipe, photo and cook log in it:',
+  'account.ownMany': 'Your cookbooks are deleted, with every recipe, photo and cook log in them:',
+  'account.alsoGone': {
+    one: 'also gone for the {count} person it’s shared with',
+    other: 'also gone for the {count} people it’s shared with',
+  },
+  'account.ownNone': 'You don’t own any cookbooks.',
+  'account.stay':
+    'Recipes and cooks you added to other people’s cookbooks stay there, shown as added by “Someone”. You’re signed out everywhere.',
+  'account.typePhrase': 'Type “{phrase}” to confirm',
+  'account.deleteMine': 'Delete my account',
+  'account.err.export': 'Sign in to download your data.',
 
   // Page descriptions
   'meta.description': 'A private cookbook for your family.',
