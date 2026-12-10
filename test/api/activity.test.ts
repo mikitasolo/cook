@@ -72,7 +72,7 @@ describe('getCookbookActivity', () => {
       const family = await seedActivity();
       const activity = await getCookbookActivity(testDb(), family[who], family.cookbookId);
       expect(activity?.shared).toBe(true);
-      const [cooked, added] = activity!.items.filter((i) => i.kind !== 'joined');
+      const [added, cooked] = activity!.items.filter((i) => i.kind !== 'joined');
       expect(cooked).toMatchObject({
         kind: 'cooked',
         actorName: 'Vera Viewer',
@@ -120,13 +120,25 @@ describe('getCookbookActivity', () => {
     expect(JSON.stringify(activity)).not.toContain('Elsewhere');
   });
 
-  it('is not "shared" for a cookbook with no members', async () => {
+  it('has no feed for a cookbook nobody else is in', async () => {
     const owner = await seedUser('Solo');
     const cookbookId = await seedCookbook(owner, 'Mine');
     await seedRecipe(cookbookId, owner, 'Toast', 1);
     const activity = await getCookbookActivity(testDb(), owner, cookbookId);
-    expect(activity?.shared).toBe(false);
-    expect(activity?.items).toHaveLength(1);
+    expect(activity).toEqual({ shared: false, items: [] });
+  });
+
+  it('places a cook by the day it was cooked, not the day it was logged', async () => {
+    const { owner, borscht, cookbookId } = await seedActivity();
+    // Logged last (minute 40) but cooked on 30 Nov: below a recipe added 1 Dec.
+    await seedRecipe(cookbookId, owner, 'Plov', 30);
+    await seedCook(borscht, owner, 40, null);
+    const items = (await getCookbookActivity(testDb(), owner, cookbookId))!.items.filter(
+      (i) => i.kind !== 'joined'
+    );
+    expect(
+      items.map((i) => (i.kind === 'cooked' ? `cooked ${i.at.getUTCMinutes()}` : i.recipeTitle))
+    ).toEqual(['Plov', 'Borscht', 'cooked 40', 'cooked 20']);
   });
 
   it('caps the feed at the limit, newest first', async () => {
@@ -177,9 +189,6 @@ describe('getCookbookActivity', () => {
     // up-front check that wrongly answers "ok" for a stranger.
     const { stranger, cookbookId } = await seedActivity();
     staleAccess.value = true;
-    expect(await getCookbookActivity(testDb(), stranger, cookbookId)).toEqual({
-      shared: false,
-      items: [],
-    });
+    expect(await getCookbookActivity(testDb(), stranger, cookbookId)).toBeNull();
   });
 });

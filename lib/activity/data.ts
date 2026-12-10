@@ -1,9 +1,9 @@
 import 'server-only';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { cookbookMembers, cookbooks, cookLogs, recipes, users } from '@/db/schema';
 import { authorizeCookbook, canReadCookbookSql } from '@/lib/access';
-import type { ActivityActor } from './format';
+import { dayOf, type ActivityActor } from './format';
 
 /*
  * A cookbook's recent activity, derived from the rows it already has (no
@@ -16,7 +16,7 @@ import type { ActivityActor } from './format';
 interface ActivityBase extends ActivityActor {
   /** Unique across kinds, for React keys. */
   key: string;
-  /** When it happened (the row was written); the feed is newest first by this. */
+  /** When the row was written; orders events within a day. */
   at: Date;
 }
 
@@ -57,7 +57,19 @@ export async function getCookbookActivity(
   if (!access.ok) return null;
   const inThisCookbook = and(eq(cookbooks.id, cookbookId), canReadCookbookSql(db, userId));
 
-  const [added, cooked, joined, anyMember] = await Promise.all([
+  // The gate, decided again in SQL: no row means they lost access since the
+  // check above (answered like any other "can't open").
+  const [gate] = await db
+    .select({
+      shared: sql<boolean>`exists (select 1 from ${cookbookMembers} where ${cookbookMembers.cookbookId} = ${cookbooks.id})`,
+    })
+    .from(cookbooks)
+    .where(inThisCookbook);
+  if (!gate) return null;
+  // A cookbook nobody else is in has no feed to show: skip the reads.
+  if (!gate.shared) return { shared: false, items: [] };
+
+  const [added, cooked, joined] = await Promise.all([
     db
       .select({
         id: recipes.id,
@@ -88,7 +100,7 @@ export async function getCookbookActivity(
       .innerJoin(cookbooks, eq(cookbooks.id, recipes.cookbookId))
       .leftJoin(users, eq(users.id, cookLogs.userId))
       .where(inThisCookbook)
-      .orderBy(desc(cookLogs.createdAt))
+      .orderBy(desc(cookLogs.cookedOn), desc(cookLogs.createdAt))
       .limit(limit),
     db
       .select({
@@ -102,12 +114,6 @@ export async function getCookbookActivity(
       .where(inThisCookbook)
       .orderBy(desc(cookbookMembers.createdAt))
       .limit(limit),
-    db
-      .select({ userId: cookbookMembers.userId })
-      .from(cookbookMembers)
-      .innerJoin(cookbooks, eq(cookbooks.id, cookbookMembers.cookbookId))
-      .where(inThisCookbook)
-      .limit(1),
   ]);
 
   const mine = (actorId: string | null) => actorId !== null && actorId === userId;
@@ -140,6 +146,10 @@ export async function getCookbookActivity(
       mine: mine(r.actorId),
     })),
   ];
-  items.sort((a, b) => b.at.getTime() - a.at.getTime());
-  return { shared: anyMember.length > 0, items: items.slice(0, limit) };
+  // Newest day first (a cook by the day it was cooked, so a cook logged late
+  // sits with its day), then by when it was written. Each query above is
+  // already in this order, so its top `limit` rows are all the merge needs.
+  const day = (item: ActivityItem) => (item.kind === 'cooked' ? item.cookedOn : dayOf(item.at));
+  items.sort((a, b) => day(b).localeCompare(day(a)) || b.at.getTime() - a.at.getTime());
+  return { shared: true, items: items.slice(0, limit) };
 }

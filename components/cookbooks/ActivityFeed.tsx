@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { Icon } from '@/components/ui/Icon';
 import { Stars } from '@/components/ui/StarRating';
 import type { ActivityItem } from '@/lib/activity/data';
-import { actorLabel, dayOf } from '@/lib/activity/format';
+import { actorLabel } from '@/lib/activity/format';
 import { formatCalendarDate } from '@/lib/calendarDate';
+import { LocalDay } from './LocalDay';
 
 const ICONS: Record<ActivityItem['kind'], LucideIcon> = {
   recipeAdded: NotebookPen,
@@ -33,7 +34,6 @@ export function ActivityFeed({
       </h2>
       <ol className="mt-4 divide-y divide-line">
         {items.map((item) => {
-          const day = item.kind === 'cooked' ? item.cookedOn : dayOf(item.at);
           return (
             <li key={item.key} className="flex items-start gap-3 py-3">
               <span
@@ -60,9 +60,13 @@ export function ActivityFeed({
                   )}
                 </span>
                 {item.kind === 'cooked' && item.rating != null && <Stars value={item.rating} />}
-                <time dateTime={day} className="text-sm text-muted">
-                  {formatCalendarDate(day, currentYear)}
-                </time>
+                {item.kind === 'cooked' ? (
+                  <time dateTime={item.cookedOn} className="text-sm text-muted">
+                    {formatCalendarDate(item.cookedOn, currentYear)}
+                  </time>
+                ) : (
+                  <LocalDay at={item.at.toISOString()} currentYear={currentYear} />
+                )}
               </p>
             </li>
           );
