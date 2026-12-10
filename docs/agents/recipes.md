@@ -24,7 +24,7 @@
 
 - `RecipeForm` keeps a draft (numbers as typed), drops rows the person never filled in on save, and shows the server's field errors in place with a focused summary.
 - Lines reorder with `LineList`: drag the handle (pointer), ↑/↓ on the handle (keyboard, announced in a live region), or Move up / Move down in the row's menu (touch).
-- Unsaved changes: closing or reloading the tab asks (`beforeunload`); Cancel asks through a "Discard your changes?" dialog. In-app navigation elsewhere (the header) isn't guarded yet.
+- Unsaved changes: closing or reloading the tab asks (`beforeunload`); Cancel, any same-origin link (header, account menu) and the back button ask through one "Discard your changes?" dialog (`useLeaveGuard`: a capture-phase click listener plus one history sentinel entry; a save is exempt via `saving`). Discarding hands back unsaved photo uploads.
 - Creating needs `editRecipes` on the cookbook; viewers get the cookbook's not-found on the new-recipe page and never see Edit or Delete.
 
 ## Reading

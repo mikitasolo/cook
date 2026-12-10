@@ -1,42 +1,64 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<title>Borscht | A Food Blog</title>
-<script type="application/ld+json">{ this is not json </script>
-<script type="application/ld+json" class="yoast-schema-graph">
-{"@context":"https://schema.org","@graph":[
-  {"@type":"WebSite","@id":"https://blog.example/#website","name":"A Food Blog"},
-  {"@type":"Article","headline":"Our favourite borscht","author":{"name":"Someone"}},
-  {"@type":["Recipe","NewsArticle"],
-   "name":"Grandma&#039;s borscht",
-   "description":"<p>Deep red, sweet &amp; sour.</p>",
-   "image":["https://blog.example/borscht.jpg"],
-   "recipeYield":["6","6 bowls"],
-   "prepTime":"PT20M",
-   "cookTime":"PT1H30M",
-   "totalTime":"PT1H50M",
-   "recipeCategory":"Soup",
-   "recipeCuisine":["Ukrainian"],
-   "keywords":"best borscht, easy borscht recipe, beet soup",
-   "recipeIngredient":[
-     "For the soup:",
-     "3 beets, grated",
-     "1 l beef stock",
-     "1&frac12; tbsp sugar",
-     "salt (to taste)"
-   ],
-   "recipeInstructions":[
-     {"@type":"HowToSection","name":"Soup","itemListElement":[
-       {"@type":"HowToStep","text":"Simmer the stock.","name":"Simmer"},
-       {"@type":"HowToStep","text":"Add the beets &amp; cook <strong>20 minutes</strong>."}
-     ]},
-     {"@type":"HowToSection","name":"To serve","itemListElement":[
-       {"@type":"HowToStep","name":"Serve with sour cream."}
-     ]}
-   ]}
-]}
-</script>
-</head>
-<body><h1>Borscht</h1></body>
+  <head>
+    <meta charset="utf-8" />
+    <title>Borscht | A Food Blog</title>
+    <script type="application/ld+json">
+      { this is not json
+    </script>
+    <script type="application/ld+json" class="yoast-schema-graph">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          { "@type": "WebSite", "@id": "https://blog.example/#website", "name": "A Food Blog" },
+          {
+            "@type": "Article",
+            "headline": "Our favourite borscht",
+            "author": { "name": "Someone" }
+          },
+          {
+            "@type": ["Recipe", "NewsArticle"],
+            "name": "Grandma&#039;s borscht",
+            "description": "<p>Deep red, sweet &amp; sour.</p>",
+            "image": ["https://blog.example/borscht.jpg"],
+            "recipeYield": ["6", "6 bowls"],
+            "prepTime": "PT20M",
+            "cookTime": "PT1H30M",
+            "totalTime": "PT1H50M",
+            "recipeCategory": "Soup",
+            "recipeCuisine": ["Ukrainian"],
+            "keywords": "best borscht, easy borscht recipe, beet soup",
+            "recipeIngredient": [
+              "For the soup:",
+              "3 beets, grated",
+              "1 l beef stock",
+              "1&frac12; tbsp sugar",
+              "salt (to taste)"
+            ],
+            "recipeInstructions": [
+              {
+                "@type": "HowToSection",
+                "name": "Soup",
+                "itemListElement": [
+                  { "@type": "HowToStep", "text": "Simmer the stock.", "name": "Simmer" },
+                  {
+                    "@type": "HowToStep",
+                    "text": "Add the beets &amp; cook <strong>20 minutes</strong>."
+                  }
+                ]
+              },
+              {
+                "@type": "HowToSection",
+                "name": "To serve",
+                "itemListElement": [{ "@type": "HowToStep", "name": "Serve with sour cream." }]
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <h1>Borscht</h1>
+  </body>
 </html>
