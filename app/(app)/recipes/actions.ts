@@ -5,7 +5,13 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getDb } from '@/db/client';
 import { authorizeCookbook, can } from '@/lib/access';
-import { createRecipe, deleteRecipe, getRecipeForUser, updateRecipe } from '@/lib/recipes/data';
+import {
+  copyRecipe,
+  createRecipe,
+  deleteRecipe,
+  getRecipeForUser,
+  updateRecipe,
+} from '@/lib/recipes/data';
 import {
   fieldErrors,
   recipeInputSchema,
@@ -95,6 +101,78 @@ export async function updateRecipeAction(
   revalidatePath(`/recipes/${recipeId}`);
   revalidatePath(`/cookbooks/${found.recipe.cookbookId}`);
   redirect(`/recipes/${recipeId}` as Route);
+}
+
+const TARGET_GONE = "That cookbook isn't available any more.";
+const NOT_TARGET_EDITOR = 'You can only copy into a cookbook you can add recipes to.';
+const SAME_COOKBOOK = 'This recipe is already in that cookbook. Pick another one.';
+
+class CopyRefused extends Error {
+  constructor(readonly reason: 'source' | 'not-found' | 'forbidden') {
+    super(reason);
+  }
+}
+
+function targetRefusal(reason: 'not-found' | 'forbidden'): string {
+  return reason === 'forbidden' ? NOT_TARGET_EDITOR : TARGET_GONE;
+}
+
+/** Postgres 23503, as thrown by the driver or wrapped by Drizzle. */
+function isForeignKeyViolation(error: unknown): boolean {
+  for (let e = error, depth = 0; e && typeof e === 'object' && depth < 3; depth++) {
+    if ((e as { code?: unknown }).code === '23503') return true;
+    e = (e as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
+/**
+ * Copies a recipe the caller can read into another cookbook they may add
+ * recipes to, as a new recipe of their own, then opens the copy. Photos and
+ * the cook log stay with the original.
+ */
+export async function copyRecipeAction(
+  recipeId: string,
+  targetCookbookId: string
+): Promise<{ error: string }> {
+  const userId = await signedInUserId();
+  const db = await getDb();
+  // The source first: a recipe the caller can't open answers like a missing
+  // one, whatever the target, so nothing about it leaks through the target.
+  if (typeof recipeId !== 'string') return { error: GONE };
+  const found = await getRecipeForUser(db, userId, recipeId);
+  if (!found || !can(found.access.role, 'read')) return { error: GONE };
+  if (typeof targetCookbookId !== 'string') return { error: TARGET_GONE };
+  if (targetCookbookId === found.recipe.cookbookId) return { error: SAME_COOKBOOK };
+  const target = await authorizeCookbook(db, userId, targetCookbookId, 'editRecipes');
+  if (!target.ok) return { error: targetRefusal(target.reason) };
+
+  let copy;
+  try {
+    copy = await db.transaction(async (tx) => {
+      // The checks above aren't locks. Re-read the source here, so the copy
+      // has what it holds now and a source lost meanwhile copies nothing;
+      // re-check the target after the write, so a role taken away before
+      // then rolls the copy back instead of keeping it.
+      const source = await getRecipeForUser(tx, userId, recipeId);
+      if (!source || !can(source.access.role, 'read')) throw new CopyRefused('source');
+      const created = await copyRecipe(tx, source.recipe, targetCookbookId, userId);
+      const still = await authorizeCookbook(tx, userId, targetCookbookId, 'editRecipes');
+      if (!still.ok) throw new CopyRefused(still.reason);
+      return created;
+    });
+  } catch (error) {
+    if (error instanceof CopyRefused) {
+      return { error: error.reason === 'source' ? GONE : targetRefusal(error.reason) };
+    }
+    // The target cookbook was deleted between the check and the write (the
+    // only other foreign key, `created_by`, is the signed-in caller).
+    if (isForeignKeyViolation(error)) return { error: TARGET_GONE };
+    throw error;
+  }
+  revalidatePath(`/cookbooks/${targetCookbookId}`);
+  revalidatePath('/');
+  redirect(`/recipes/${copy.id}` as Route);
 }
 
 export async function deleteRecipeAction(recipeId: string): Promise<{ error: string }> {
