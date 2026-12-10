@@ -14,6 +14,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { getDb } from '@/db/client';
 import { can, getCookbookAccess } from '@/lib/access';
 import { getCookbookActivity } from '@/lib/activity/data';
+import { markCookbookSeen } from '@/lib/activity/unread';
 import { todayIn } from '@/lib/calendarDate';
 import { cookbookTags, listRecipes, parseSort } from '@/lib/recipes/data';
 import { parseMarkKind } from '@/lib/recipes/marks';
@@ -44,6 +45,9 @@ export default async function CookbookPage({ params, searchParams }: Props) {
   const sort = parseSort(query.sort);
   const tag = query.tag ? normalizeTag(query.tag) : null;
   const mark = parseMarkKind(query.mark);
+  // Before the reads below, so anything written while they run still counts
+  // as new next time (the home shelf's unread dot).
+  await markCookbookSeen(db, user.id, cookbook.id);
   const [recipes, tags, activity] = await Promise.all([
     listRecipes(db, cookbook.id, { tag, sort, mark: mark && { userId: user.id, kind: mark } }),
     cookbookTags(db, cookbook.id),

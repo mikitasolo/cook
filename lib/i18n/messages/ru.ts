@@ -51,6 +51,7 @@ export const ru: Record<MessageKey, Message> = {
     other: '{count} рецепта',
   },
   'cookbook.from': 'От {name}',
+  'cookbook.unread': 'Есть новое с вашего прошлого визита',
   'cookbook.new': 'Новая книга',
   'cookbook.name': 'Название',
   'cookbook.nameHelp': 'Например, «Семейные любимые» или «Выпечка».',

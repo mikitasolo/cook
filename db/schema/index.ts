@@ -1,5 +1,6 @@
 export * from './auth';
 export * from './cookLogs';
+export * from './cookbookVisits';
 export * from './cookbooks';
 export * from './invites';
 export * from './mealPlan';

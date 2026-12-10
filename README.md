@@ -12,6 +12,7 @@ A private cookbook for your family: save recipes with their ingredients, steps a
 - Tags on recipes (suggested from the cookbook's own); filter a cookbook by tag and sort by name, newest, last cooked or rating; search every cookbook you can open by name, ingredient or tag (Russian and English, ё = е)
 - Sharing: the owner makes an invite link (can view, or can also edit), sends it in any chat; people sign up through it and join. The owner changes roles, removes people and turns links off; members can leave
 - Recent activity on a shared cookbook's page: the last 10 recipes added, cooks logged (with the rating) and people who joined, by display name
+- An unread dot on the home shelf when someone else added a recipe, logged a cook or joined a cookbook since you last opened it
 - Cook mode: a full-screen, one-step-at-a-time view of a recipe (`/recipes/<id>/cook`) with big type, ← / → or swipe to move, ingredient ticks, one-tap timers for durations in a step, the screen kept awake where the browser allows, and "I cooked this" at the end
 - Scale and convert: change the servings on a recipe (or in cook mode) and the quantities follow, in nice fractions; view units as written, metric or US. Display only: the saved recipe never changes
 - Print a recipe: a clean black-on-white page with just the title, servings, ingredients and method, as scaled on screen

@@ -14,8 +14,18 @@ import { useT } from '@/lib/i18n/client';
  * Accessible-card pattern: only the title is the link (stretched over the
  * card by its ::after), so the link's name is exactly its text and the meta
  * line is read after it, not inside it.
+ *
+ * `unread`: someone else did something there since you last opened it
+ * (lib/activity/unread.ts): a paprika dot on the cover, and the same said in
+ * words after the meta line for screen readers.
  */
-export function CookbookCard({ cookbook }: { cookbook: CookbookSummary }) {
+export function CookbookCard({
+  cookbook,
+  unread = false,
+}: {
+  cookbook: CookbookSummary;
+  unread?: boolean;
+}) {
   const t = useT();
   const meta = [
     t('cookbook.recipes', { count: cookbook.recipeCount }),
@@ -50,6 +60,16 @@ export function CookbookCard({ cookbook }: { cookbook: CookbookSummary }) {
         </Link>
       </h3>
       <p className="mt-1.5 text-xs text-muted sm:text-sm">{meta}</p>
+      {unread && (
+        <>
+          <span
+            aria-hidden
+            data-testid="unread-dot"
+            className="absolute top-3 right-3 size-2.5 rounded-full bg-accent ring-2 ring-surface sm:top-4 sm:right-4 sm:size-3"
+          />
+          <p className="sr-only">{t('cookbook.unread')}</p>
+        </>
+      )}
     </div>
   );
 }

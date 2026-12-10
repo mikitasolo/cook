@@ -87,3 +87,42 @@ test('a dead invite link says so, whatever the reason', async ({ page }) => {
   await page.goto('/join');
   await expect(page.getByRole('heading', { name: 'This invite link doesn’t work' })).toBeVisible();
 });
+
+test('a dot on the shelf when someone else joined, gone once the cookbook is opened', async ({
+  page,
+  browser,
+  consoleErrors,
+}) => {
+  const news = 'Something new since you last looked';
+  await signIn(page, uniqueEmail('dot-owner'), 'Dora Owner');
+  const ownShelf = page.getByRole('region', { name: 'Your cookbooks' });
+  await expect(ownShelf.getByRole('link', { name: 'My cookbook' })).toBeVisible();
+  await expect(ownShelf.getByText(news)).toHaveCount(0);
+  await ownShelf.getByRole('link', { name: 'My cookbook' }).click();
+  await page.getByRole('link', { name: 'Share' }).click();
+  await page.getByRole('button', { name: 'Make invite link' }).click();
+  const link = await page.getByRole('textbox', { name: 'Your invite link' }).inputValue();
+
+  const theirs = await browser.newContext();
+  consoleErrors.watch(theirs);
+  const guest = await theirs.newPage();
+  await signIn(guest, uniqueEmail('dot-guest'), 'Gleb Guest');
+  await guest.goto(link);
+  await guest.getByRole('button', { name: 'Join cookbook' }).click();
+  await expect(guest.getByRole('heading', { level: 1, name: 'My cookbook' })).toBeVisible();
+  // Their own joining is no news to them.
+  await guest.goto('/');
+  const sharedShelf = guest.getByRole('region', { name: 'Shared with you' });
+  await expect(sharedShelf.getByRole('link', { name: 'My cookbook' })).toBeVisible();
+  await expect(sharedShelf.getByText(news)).toHaveCount(0);
+  await theirs.close();
+
+  // The owner sees a dot until they open the cookbook.
+  await page.goto('/');
+  await expect(ownShelf.getByText(news)).toHaveCount(1);
+  await ownShelf.getByRole('link', { name: 'My cookbook' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'My cookbook' })).toBeVisible();
+  await page.goto('/');
+  await expect(ownShelf.getByRole('link', { name: 'My cookbook' })).toBeVisible();
+  await expect(ownShelf.getByText(news)).toHaveCount(0);
+});

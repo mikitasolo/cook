@@ -41,4 +41,26 @@ describe('CookbookCard', () => {
     );
     expect(screen.getByText('3 рецепта · От Олег · Может смотреть')).toBeInTheDocument();
   });
+
+  it('shows no dot by default', () => {
+    render(
+      <CookbookCard
+        cookbook={{ id: 'c2', name: 'Family', recipeCount: 2, role: 'viewer', ownerName: 'Olga' }}
+      />
+    );
+    expect(screen.queryByTestId('unread-dot')).not.toBeInTheDocument();
+    expect(screen.queryByText('Something new since you last looked')).not.toBeInTheDocument();
+  });
+
+  it('marks news with a dot, says so in words, and keeps the link named by the title', () => {
+    render(
+      <CookbookCard
+        cookbook={{ id: 'c2', name: 'Family', recipeCount: 2, role: 'viewer', ownerName: 'Olga' }}
+        unread
+      />
+    );
+    expect(screen.getByTestId('unread-dot')).toHaveAttribute('aria-hidden');
+    expect(screen.getByText('Something new since you last looked')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Family' })).toBeInTheDocument();
+  });
 });
