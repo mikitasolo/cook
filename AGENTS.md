@@ -118,7 +118,7 @@ Labels: one **Type** (Feature / Bug / Improvement / Tech debt — maps to the co
 - **Shopping list** (v1) lives in the browser only (`localStorage`, `lib/shoppingList.ts`), never the database; lines merge only for the same name, note and unit with numeric amounts, else stay separate.
 - **Cook log**: anyone who can open the cookbook logs a cook (calendar date, optional 1–5 rating, notes); you edit your own, the owner may delete any (`canChangeLog`). Stats (times cooked, last day, average of rated entries) are derived by `cookStats`, never stored.
 - **Scaling and unit conversion** are display-only (`lib/recipes/scale.ts`): stored quantities and units stay as typed, a quantity that isn't understood shows unchanged, unknown units are scaled but never converted.
-- **Copying** a recipe (`copyRecipeAction`) needs `read` on the source (checked first; unreadable = missing) and `editRecipes` on another cookbook, re-checked after the write; the copy is a new recipe by the copier with its search text rebuilt; photos and the cook log aren't copied.
+- **Copying** a recipe (`copyRecipeAction`) needs `read` on the source (checked first; unreadable = missing) and `editRecipes` on another cookbook, re-checked after the write; the copy is a new recipe by the copier with its search text rebuilt; its photos come as new files of the copier's (quota and `upload` limit apply; a failed copy frees them), the cook log stays.
 - **Favorites / want to cook** (`recipe_marks`): private to the person who marks; only on recipes they can open, re-checked with `canReadCookbookSql` in the same query on every read and in the insert, so losing access hides them.
 - **Cards** are the accessible-card pattern: only the title is the link, stretched over the card; meta sits outside it.
 

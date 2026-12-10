@@ -46,6 +46,37 @@ describe('local photo storage', () => {
     expect((await get(route, key)).status).toBe(404);
   });
 
+  it('copies a stored photo to a new, independent file', async () => {
+    const { storage, route } = await local();
+    const files = storage.getPhotoStorage();
+    const from = storage.photoKey('user-1');
+    const { url } = await files.put(from, Buffer.from('webp-bytes'), 'image/webp');
+
+    const to = storage.photoKey('user-2');
+    const copied = await files.copy(url, to);
+    expect(copied.url).toBe(`/api/local-uploads/${to}`);
+    expect(await (await get(route, to)).text()).toBe('webp-bytes');
+
+    // Removing the original leaves the copy.
+    await files.remove([url]);
+    expect((await get(route, from)).status).toBe(404);
+    expect(await (await get(route, to)).text()).toBe('webp-bytes');
+  });
+
+  it('copies only between well-formed photo keys, and throws for a missing source', async () => {
+    const { dir, storage } = await local();
+    const files = storage.getPhotoStorage();
+    const to = storage.photoKey('user-2');
+    await expect(files.copy('/api/local-uploads/../../etc/passwd', to)).rejects.toThrow();
+    await expect(files.copy('https://elsewhere/x.webp', to)).rejects.toThrow();
+    const { url } = await files.put(storage.photoKey('u'), Buffer.from('x'), 'image/webp');
+    await expect(files.copy(url, '../escape.webp')).rejects.toThrow();
+    await expect(files.copy(`/api/local-uploads/${storage.photoKey('u')}`, to)).rejects.toThrow();
+    expect(await readdir(dir)).toEqual(['uploads']);
+    // Nothing written for the copier: no file, and nothing outside uploads/.
+    expect(await readdir(path.join(dir, 'uploads', 'user-2')).catch(() => [])).toEqual([]);
+  });
+
   it('serves nothing outside uploads/<user>/<uuid>.webp', async () => {
     const { route } = await local();
     for (const key of [

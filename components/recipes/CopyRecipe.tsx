@@ -65,7 +65,7 @@ export function CopyRecipe({
         busy={pending}
         size="sm"
         title="Copy to another cookbook"
-        description={`A copy of “${title}” is added as a new recipe. Photos and the cook log aren’t copied.`}
+        description={`A copy of “${title}” is added as a new recipe, with its photos. The cook log isn’t copied.`}
         footer={
           <>
             <Button variant="ghost" size="md" onClick={close} disabled={pending}>

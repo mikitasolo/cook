@@ -38,7 +38,7 @@ describe('CopyRecipe', () => {
   it('lists the given cookbooks, naming the owner of a shared one, and says what isn’t copied', async () => {
     await openDialog();
     const dialog = screen.getByRole('dialog', { name: 'Copy to another cookbook' });
-    expect(dialog).toHaveAccessibleDescription(/Photos and the cook log aren’t copied/);
+    expect(dialog).toHaveAccessibleDescription(/with its photos\. The cook log isn’t copied/);
     const options = screen.getAllByRole('option').map((option) => option.textContent);
     expect(options).toEqual(['Mine', 'Weekdays (Tara)']);
     expect(screen.getByRole('combobox', { name: 'Cookbook' })).toHaveValue('mine');
