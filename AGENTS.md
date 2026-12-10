@@ -107,6 +107,7 @@ Labels: one **Type** (Feature / Bug / Improvement / Tech debt — maps to the co
 
 - **Sign-in links** are sent only by the sign-in action (Auth.js's own POST is refused): Turnstile token, then rate limits per IP and address, then the email.
 - **Pages** call `requireUser(path)` (`lib/session.ts`): signed out → `/sign-in?next=`, no display name → `/welcome`; server actions re-check with `getCurrentUser()` and authorize themselves. Every `next` goes through `safeNextPath`.
+- **Your account** (`/account`, `lib/account.ts`): export your own data as JSON (rate-limited; never anyone else's email); deleting it takes the cookbooks you own and their files, keeps what you added elsewhere as by “Someone”, and ends every session.
 - **Email** leaves only through `sendEmail` (`lib/email/send.ts`): `console` locally (prints, sends nothing; refused on deployments), `smtp` deployed; a recipient or link is never logged on the smtp path; every user value in a template is escaped.
 
 ### [Recipes](docs/agents/recipes.md)

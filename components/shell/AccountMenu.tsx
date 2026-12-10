@@ -1,6 +1,7 @@
 'use client';
 
-import { LogOut } from 'lucide-react';
+import { LogOut, UserRound } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 import { setLocaleAction, signOutAction } from '@/app/actions';
 import { Menu } from '@/components/ui/Menu';
@@ -29,6 +30,7 @@ export function AccountMenu({ name }: { name: string }) {
   const t = useT();
   const locale = useLocale();
   const [, startTransition] = useTransition();
+  const router = useRouter();
 
   return (
     <Menu
@@ -71,6 +73,12 @@ export function AccountMenu({ name }: { name: string }) {
           onSelect: () => startTransition(() => setLocaleAction(code)),
         })),
         { kind: 'separator' },
+        {
+          kind: 'item',
+          label: t('shell.yourAccount'),
+          icon: UserRound,
+          onSelect: () => router.push('/account'),
+        },
         {
           kind: 'item',
           label: t('shell.signOut'),

@@ -156,6 +156,19 @@ describe('POST /api/photos', () => {
     expect((await upload.POST(uploadRequest(await jpeg()))).status).toBe(413);
     expect(storage.put).not.toHaveBeenCalled();
   });
+
+  // regression: the file was stored before the row; when the account was
+  // deleted mid-upload (COOK-22) the insert failed its foreign key and the
+  // file stayed in the store with no row to ever free it.
+  it('frees the stored file when the account is gone before the row is written', async () => {
+    signedInAs('deleted-meanwhile');
+    const res = await upload.POST(uploadRequest(await jpeg()));
+    expect(res.status).toBe(401);
+    expect(storage.put).toHaveBeenCalledOnce();
+    const { url } = await storage.put.mock.results[0].value;
+    expect(storage.remove).toHaveBeenCalledWith([url]);
+    expect(await testDb().select().from(photos)).toEqual([]);
+  });
 });
 
 describe('DELETE /api/photos/[id]', () => {

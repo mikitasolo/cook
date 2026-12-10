@@ -17,6 +17,7 @@ export const ru: Record<MessageKey, Message> = {
   'shell.theme.dark': 'Тёмная',
   'shell.language': 'Язык',
   'shell.signOut': 'Выйти',
+  'shell.yourAccount': 'Ваш аккаунт',
 
   'role.owner': 'Владелец',
   'role.editor': 'Может редактировать',
@@ -45,6 +46,7 @@ export const ru: Record<MessageKey, Message> = {
 
   'signIn.title': 'Вход',
   'signIn.lead': 'Пароль не нужен: мы пришлём ссылку на почту.',
+  'signIn.accountDeleted': 'Ваш аккаунт и ваши кулинарные книги удалены.',
   'signIn.expired': 'Ссылка устарела или уже использована. Введите почту, чтобы получить новую.',
   'signIn.email': 'Почта',
   'signIn.submit': 'Прислать ссылку для входа',

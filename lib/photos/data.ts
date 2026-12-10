@@ -248,6 +248,20 @@ export async function releaseUnattachedPhoto(
 }
 
 /**
+ * In the account-deleting transaction: deletes every upload of `userId` that
+ * is on neither a recipe nor a log entry, and answers their files. One
+ * conditional statement, so an upload a save attached meanwhile is re-checked
+ * under its row lock and kept (it stays with what it's on).
+ */
+export async function deleteUnattachedPhotosOf(tx: Db, userId: string): Promise<string[]> {
+  const rows = await tx
+    .delete(photos)
+    .where(and(eq(photos.ownerId, userId), UNATTACHED))
+    .returning({ url: photos.url });
+  return rows.map((row) => row.url);
+}
+
+/**
  * Uploads no save took are swept once they are this old (COOK-25). A week,
  * not a day: a recipe form left open overnight on a phone must still save.
  */

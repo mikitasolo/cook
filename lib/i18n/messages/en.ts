@@ -22,6 +22,7 @@ export const en = {
   'shell.theme.dark': 'Dark',
   'shell.language': 'Language',
   'shell.signOut': 'Sign out',
+  'shell.yourAccount': 'Your account',
 
   // Roles
   'role.owner': 'Owner',
@@ -48,6 +49,7 @@ export const en = {
   // Sign in
   'signIn.title': 'Sign in',
   'signIn.lead': 'No password needed: we’ll email you a link.',
+  'signIn.accountDeleted': 'Your account and the cookbooks you owned have been deleted.',
   'signIn.expired': 'That link has expired or was already used. Enter your email for a new one.',
   'signIn.email': 'Email',
   'signIn.submit': 'Email me a sign-in link',

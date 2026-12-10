@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const signOutAction = vi.hoisted(() => vi.fn());
 vi.mock('@/app/actions', () => ({ signOutAction }));
+const push = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
 const { AccountMenu } = await import('@/components/shell/AccountMenu');
 
@@ -69,5 +71,13 @@ describe('AccountMenu', () => {
     const user = await openMenu();
     await user.click(screen.getByRole('menuitem', { name: 'Sign out' }));
     expect(signOutAction).toHaveBeenCalledOnce();
+  });
+
+  it('opens the account page', async () => {
+    push.mockReset();
+    render(<AccountMenu name="Olga" />);
+    const user = await openMenu();
+    await user.click(screen.getByRole('menuitem', { name: 'Your account' }));
+    expect(push).toHaveBeenCalledWith('/account');
   });
 });

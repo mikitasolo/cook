@@ -8,6 +8,7 @@ import { expect, test } from './fixtures';
 const SCREENS = [
   ['sign-in', '/sign-in'],
   ['sign-in, link expired', '/sign-in?error=Verification'],
+  ['sign-in, account deleted', '/sign-in?deleted=1'],
   ['UI kit', '/dev/ui'],
 ] as const;
 
@@ -31,7 +32,7 @@ async function expectNoSeriousViolations(page: Page) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`signed-in home, a cookbook, the recipe form and a recipe have no serious accessibility violations (${theme})`, async ({
+  test(`signed-in home, the account page, a cookbook, the recipe form and a recipe have no serious accessibility violations (${theme})`, async ({
     page,
   }) => {
     await page.addInitScript((value) => localStorage.setItem('cook-theme', value), theme);
@@ -39,7 +40,14 @@ for (const theme of ['light', 'dark'] as const) {
     await expectNoSeriousViolations(page);
     await page.getByRole('button', { name: 'Account' }).click();
     await expectNoSeriousViolations(page);
-    await page.keyboard.press('Escape');
+    await page.getByRole('menuitem', { name: 'Your account' }).click();
+    await page.getByRole('heading', { level: 1, name: 'Your account' }).waitFor();
+    await expectNoSeriousViolations(page);
+    await page.getByRole('button', { name: 'Delete account' }).click();
+    await page.getByRole('dialog', { name: 'Delete your account?' }).waitFor();
+    await expectNoSeriousViolations(page);
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('link', { name: 'Cook, home' }).click();
     await page.getByRole('link', { name: 'My cookbook' }).click();
     await page.getByRole('heading', { level: 1, name: 'My cookbook' }).waitFor();
     await expectNoSeriousViolations(page);

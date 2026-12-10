@@ -18,10 +18,11 @@ A private cookbook for your family: save recipes with their ingredients, steps a
 - Shopping list: add a recipe's ingredients (at the servings on screen) to a list kept in this browser, merging the same ingredient in the same unit; tick off, clear ticked, clear all (`/shopping-list`)
 - Copy a recipe to another cookbook you can add recipes to (yours, or one shared with you as an editor), from the recipe page's menu: a new, independent recipe; photos and the cook log stay with the original
 - Cook log: "I cooked this" with the date, a 1–5 rating, notes and up to 3 photos of how it came out; every recipe keeps its history (who, when, how it went), times cooked and average rating, also shown on its card
+- Your account (`/account`, from the account menu): download your own data as a JSON file (your profile, the cookbooks you own with every recipe and cook log, and what you added to cookbooks shared with you; photos as links), or delete your account by typing “delete my account”. Deleting removes the cookbooks you own, for everyone in them, with their photos; recipes and cooks you added to other people's cookbooks stay, shown as by “Someone”; you're signed out everywhere
 - Light, dark or system theme
 - English or Russian interface (switch in the account menu; defaults to the browser's language)
 - Installable: add Cook to a phone's home screen or install it on desktop; it opens in its own window with the Cook icon. There is no service worker, so cookbooks are never stored offline and private data stays on the server
-- Abuse protection: rate limits on sign-in links, photo uploads, invite links and recipe imports; a Cloudflare Turnstile bot check on sign-in
+- Abuse protection: rate limits on sign-in links, photo uploads, invite links, recipe imports and data exports; a Cloudflare Turnstile bot check on sign-in
 - Error monitoring with Sentry (server and browser), scrubbed of emails, cookies, request data and invite tokens before anything is sent
 
 More is being built. The plan lives in Linear, project **Cook v1** (team Cook).

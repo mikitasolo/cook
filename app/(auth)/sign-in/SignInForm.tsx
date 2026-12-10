@@ -16,10 +16,13 @@ export const TOKEN_WAIT_MS = 5_000;
 export function SignInForm({
   next,
   linkExpired,
+  accountDeleted = false,
   turnstileSiteKey,
 }: {
   next: string;
   linkExpired: boolean;
+  /** Just deleted their account (COOK-22): say it's done. */
+  accountDeleted?: boolean;
   /** Turnstile's site key, or null while the bot check is off. */
   turnstileSiteKey: string | null;
 }) {
@@ -91,6 +94,14 @@ export function SignInForm({
     <>
       <h1 className="text-2xl">{t('signIn.title')}</h1>
       <p className="mt-1.5 mb-6 text-muted">{t('signIn.lead')}</p>
+      {accountDeleted && !linkExpired && !error && (
+        <p
+          role="status"
+          className="mb-5 rounded-md bg-accent-soft px-3.5 py-2.5 text-sm text-accent"
+        >
+          {t('signIn.accountDeleted')}
+        </p>
+      )}
       {linkExpired && !error && (
         <p className="mb-5 rounded-md bg-accent-soft px-3.5 py-2.5 text-sm text-accent">
           {t('signIn.expired')}

@@ -45,6 +45,9 @@ export async function POST(request: Request) {
     Buffer.from(await file.arrayBuffer())
   );
   if (stored.ok) return Response.json(stored.photo, { status: 201 });
+  if (stored.reason === 'signed-out') {
+    return Response.json({ error: 'Sign in to upload photos.' }, { status: 401 });
+  }
   if (stored.reason === 'quota') {
     return Response.json(
       { error: 'You’ve used all your photo space. Remove some photos first.' },
