@@ -165,6 +165,21 @@ describe('RecipeForm', () => {
       ).toBeInTheDocument();
     });
 
+    it('pushes a fresh history step when edits start again after a clean back press', async () => {
+      // regression: the sentinel step was only pushed once, so a back press while clean used it
+      // up and the next edit's back press left unguarded
+      const { user } = setup();
+      const push = vi.spyOn(window.history, 'pushState');
+      const name = screen.getByRole('textbox', { name: 'Recipe name' });
+      await user.type(name, 'X');
+      expect(push).toHaveBeenCalledTimes(1);
+      await user.clear(name);
+      fireEvent(window, new PopStateEvent('popstate'));
+      await user.type(name, 'Y');
+      expect(push).toHaveBeenCalledTimes(2);
+      push.mockRestore();
+    });
+
     it('does not ask when saving', async () => {
       const { user, onSave } = setup();
       onSave.mockImplementation(async () => {
