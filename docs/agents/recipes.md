@@ -27,6 +27,14 @@
 - Unsaved changes: closing or reloading the tab asks (`beforeunload`); Cancel, any same-origin link (header, account menu) and the back button ask through one "Discard your changes?" dialog (`useLeaveGuard`: a capture-phase click listener plus one history sentinel entry; a save is exempt via `saving`). Discarding hands back unsaved photo uploads.
 - Creating needs `editRecipes` on the cookbook; viewers get the cookbook's not-found on the new-recipe page and never see Edit or Delete.
 
+## Copying to another cookbook
+
+- **Two cookbooks, two checks, both in `copyRecipeAction`**: the source recipe through `getRecipeForUser` plus `read` (any role), checked **first**, so a recipe the caller can't open answers "isn't available any more" whatever the target; then `authorizeCookbook(target, 'editRecipes')` (a target they can't open answers like a missing one; a viewer of it hears "You can only copy into a cookbook you can add recipes to"). The source's own cookbook is refused as a target.
+- **Re-checked in the write's transaction**: the source is re-read there (so the copy has its current content, and a source lost since the first check copies nothing), and `authorizeCookbook` on the target runs again after the insert, rolling back if the role is gone; a target deleted in between (FK 23503) answers like a missing one. These are re-checks, not locks: a role removed after the re-check commits is ordered after the copy, as with any recipe saved just before.
+- **What's copied** (`copyRecipe`, `lib/recipes/data.ts`): title, description, servings, times, ingredients, steps, notes, source URL and tags, through `createRecipe` (so `search_text` is rebuilt by `buildSearchText`), as a new recipe `created_by` the copier. Independent of the original: editing or deleting either leaves the other.
+- **Not copied**: photos (no photo rows or files are ever shared between recipes; copying the files is COOK-33), the cook log, and where it came from.
+- **UI**: `CopyRecipe` (`components/recipes/`), a "More recipe actions" menu on the recipe page with "Copy to another cookbook", shown to anyone who can read the recipe when `copyTargets` (`lib/cookbooks.ts`: every other cookbook where their role `can` `editRecipes`, their own first, shared ones labelled with the owner's display name) isn't empty. A `Dialog` with a native `Select`; success opens the copy.
+
 ## Reading
 
 - The recipe page is for a phone in a kitchen: `text-lg` ingredients and steps, numbered steps, ingredients you can tick off (screen-only state, not saved), facts (serves, prep, cook, total) in one row. On wide screens ingredients stay in a sticky left column.

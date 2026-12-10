@@ -182,6 +182,33 @@ export async function createRecipe(
   return created;
 }
 
+/**
+ * A new, independent recipe in `targetCookbookId` with `source`'s content:
+ * title, description, servings, times, ingredients, steps, notes, source link
+ * and tags, its search text rebuilt. Photos and the cook log aren't copied.
+ * The caller has checked `read` on the source and `editRecipes` on the target.
+ */
+export async function copyRecipe(
+  db: Db,
+  source: Recipe,
+  targetCookbookId: string,
+  createdBy: string
+): Promise<Recipe> {
+  return createRecipe(db, targetCookbookId, createdBy, {
+    title: source.title,
+    description: source.description,
+    servings: source.servings,
+    prepMinutes: source.prepMinutes,
+    cookMinutes: source.cookMinutes,
+    ingredients: source.ingredients,
+    steps: source.steps,
+    notes: source.notes,
+    sourceUrl: source.sourceUrl,
+    tags: source.tags,
+    photos: [],
+  });
+}
+
 export async function updateRecipe(
   db: Db,
   recipeId: string,

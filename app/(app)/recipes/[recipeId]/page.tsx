@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CookLogButton } from '@/components/cookLog/CookLogButton';
 import { CookLogSection } from '@/components/cookLog/CookLogSection';
+import { CopyRecipe } from '@/components/recipes/CopyRecipe';
 import { PhotoGallery } from '@/components/recipes/PhotoGallery';
 import { PrintButton } from '@/components/recipes/PrintButton';
 import { RecipeActions } from '@/components/recipes/RecipeActions';
@@ -14,6 +15,7 @@ import { Icon } from '@/components/ui/Icon';
 import { getDb } from '@/db/client';
 import { can } from '@/lib/access';
 import { todayIn } from '@/lib/calendarDate';
+import { copyTargets } from '@/lib/cookbooks';
 import { cookStats, listCookLog, NO_STATS } from '@/lib/cookLog/data';
 import { recipePhotos } from '@/lib/photos/data';
 import { plural } from '@/lib/plural';
@@ -37,10 +39,11 @@ export default async function RecipePage({ params }: Props) {
   const found = await getRecipeForUser(db, user.id, recipeId);
   if (!found) notFound();
   const { recipe, access } = found;
-  const [log, stats, photos] = await Promise.all([
+  const [log, stats, photos, copyTo] = await Promise.all([
     listCookLog(db, recipe.id, user.id),
     cookStats(db, [recipe.id]).then((all) => all.get(recipe.id) ?? NO_STATS),
     recipePhotos(db, recipe.id),
+    copyTargets(db, user.id, recipe.cookbookId),
   ]);
   const currentYear = Number(todayIn('UTC').slice(0, 4));
 
@@ -94,6 +97,9 @@ export default async function RecipePage({ params }: Props) {
           {can(access.role, 'log') && <CookLogButton recipeId={recipe.id} />}
           {can(access.role, 'editRecipes') && (
             <RecipeActions recipeId={recipe.id} title={recipe.title} />
+          )}
+          {copyTo.length > 0 && (
+            <CopyRecipe recipeId={recipe.id} title={recipe.title} targets={copyTo} />
           )}
         </div>
       </header>

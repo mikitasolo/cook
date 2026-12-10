@@ -67,3 +67,30 @@ test('the home shelf counts recipes', async ({ page }) => {
     '0 recipes'
   );
 });
+
+test('copy a recipe into another cookbook', async ({ page }) => {
+  await signIn(page, uniqueEmail('copy'), 'Olga');
+  await page.getByRole('button', { name: 'New cookbook' }).click();
+  await page.getByRole('textbox', { name: 'Name' }).fill('Weeknights');
+  await page.getByRole('button', { name: 'Create cookbook' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Weeknights' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Cook, home' }).click();
+  await page.getByRole('link', { name: 'My cookbook' }).click();
+  await page.getByRole('link', { name: 'Add recipe' }).click();
+  await page.getByRole('textbox', { name: 'Recipe name' }).fill('Plov');
+  await page.getByRole('button', { name: 'Save recipe' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Plov' })).toBeVisible();
+  const original = page.url();
+
+  await page.getByRole('button', { name: 'More recipe actions' }).click();
+  await page.getByRole('menuitem', { name: 'Copy to another cookbook' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Copy to another cookbook' });
+  await expect(dialog.getByRole('option')).toHaveText(['Weeknights']);
+  await dialog.getByRole('button', { name: 'Copy recipe' }).click();
+
+  // The copy opens, in the other cookbook.
+  await expect(page.getByRole('link', { name: 'Weeknights' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Plov' })).toBeVisible();
+  expect(page.url()).not.toBe(original);
+});

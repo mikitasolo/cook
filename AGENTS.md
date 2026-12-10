@@ -116,6 +116,7 @@ Labels: one **Type** (Feature / Bug / Improvement / Tech debt — maps to the co
 - **Tags and search**: tags are normalised `text[]` (10 max); search matches every word against the recipe's normalised `search_text` (written on every save via `buildSearchText`), only in cookbooks the searcher can open, decided in the same query. A new searchable field goes into `buildSearchText` (and a backfill).
 - **Cook log**: anyone who can open the cookbook logs a cook (calendar date, optional 1–5 rating, notes); you edit your own, the owner may delete any (`canChangeLog`). Stats (times cooked, last day, average of rated entries) are derived by `cookStats`, never stored.
 - **Scaling and unit conversion** are display-only (`lib/recipes/scale.ts`): stored quantities and units stay as typed, a quantity that isn't understood shows unchanged, unknown units are scaled but never converted.
+- **Copying** a recipe (`copyRecipeAction`) needs `read` on the source (checked first; unreadable = missing) and `editRecipes` on another cookbook, re-checked after the write; the copy is a new recipe by the copier with its search text rebuilt; photos and the cook log aren't copied.
 - **Cards** are the accessible-card pattern: only the title is the link, stretched over the card; meta sits outside it.
 
 ### [Backend & platform](docs/agents/backend.md)

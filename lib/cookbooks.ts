@@ -2,6 +2,7 @@ import 'server-only';
 import { asc, eq } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { cookbookMembers, cookbooks, users, type Cookbook, type MemberRole } from '@/db/schema';
+import { can } from './access';
 import { DEFAULT_COOKBOOK_NAME } from './cookbookName';
 import { recipeCounts } from './recipes/data';
 
@@ -14,10 +15,14 @@ export interface CookbookSummary {
   ownerName: string | null;
 }
 
-/** The cookbooks the caller can open: their own first, then shared ones, each by name. */
+/**
+ * The cookbooks the caller can open: their own first, then shared ones, each
+ * by name. `withCounts: false` skips counting recipes (every count is then 0).
+ */
 export async function listCookbooks(
   db: Db,
-  userId: string
+  userId: string,
+  { withCounts = true }: { withCounts?: boolean } = {}
 ): Promise<{ owned: CookbookSummary[]; shared: CookbookSummary[] }> {
   const owned = await db
     .select({ id: cookbooks.id, name: cookbooks.name })
@@ -38,10 +43,12 @@ export async function listCookbooks(
     .where(eq(cookbookMembers.userId, userId))
     .orderBy(asc(cookbooks.name), asc(cookbooks.createdAt));
 
-  const counts = await recipeCounts(
-    db,
-    [...owned, ...shared].map((c) => c.id)
-  );
+  const counts = withCounts
+    ? await recipeCounts(
+        db,
+        [...owned, ...shared].map((c) => c.id)
+      )
+    : new Map<string, number>();
   const withCount = <T extends { id: string }>(row: T) => ({
     ...row,
     recipeCount: counts.get(row.id) ?? 0,
@@ -50,6 +57,28 @@ export async function listCookbooks(
     owned: owned.map((row) => withCount({ ...row, role: 'owner' as const, ownerName: null })),
     shared: shared.map(withCount),
   };
+}
+
+export interface CopyTarget {
+  id: string;
+  name: string;
+  /** Display name of the owner, for cookbooks shared with the caller. Never an email. */
+  ownerName: string | null;
+}
+
+/**
+ * The cookbooks the caller may add recipes to (`editRecipes`), other than
+ * `exceptCookbookId`: where a recipe can be copied to. Their own first.
+ */
+export async function copyTargets(
+  db: Db,
+  userId: string,
+  exceptCookbookId: string
+): Promise<CopyTarget[]> {
+  const { owned, shared } = await listCookbooks(db, userId, { withCounts: false });
+  return [...owned, ...shared]
+    .filter((c) => c.id !== exceptCookbookId && can(c.role, 'editRecipes'))
+    .map(({ id, name, ownerName }) => ({ id, name, ownerName }));
 }
 
 export async function createCookbook(db: Db, ownerId: string, name: string): Promise<Cookbook> {
