@@ -33,6 +33,7 @@ function setup(canLog = true) {
         title="Soup"
         steps={steps}
         ingredients={ingredients}
+        servings={null}
         canLog={canLog}
         exitHref="/recipes/r1"
       />

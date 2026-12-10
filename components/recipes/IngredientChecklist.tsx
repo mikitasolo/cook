@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { cn } from '@/lib/cn';
-import { formatAmount } from '@/lib/recipes/format';
+import { displayAmount, joinAmount, type UnitSystem } from '@/lib/recipes/scale';
 import type { IngredientLine } from '@/lib/recipes/types';
 
 /**
@@ -13,9 +13,15 @@ import type { IngredientLine } from '@/lib/recipes/types';
 export function IngredientChecklist({
   lines,
   storageKey,
+  factor = 1,
+  system = 'original',
 }: {
   lines: IngredientLine[];
   storageKey?: string;
+  /** Display-only multiplier for the quantities (servings wanted / servings written). */
+  factor?: number;
+  /** Display-only unit system; the saved units are never changed. */
+  system?: UnitSystem;
 }) {
   const [checked, setChecked] = useState<Set<string>>(new Set());
   useEffect(() => {
@@ -43,8 +49,9 @@ export function IngredientChecklist({
 
   return (
     <ul className="space-y-1">
-      {lines.map((line) =>
-        line.kind === 'section' ? (
+      {lines.map((line) => {
+        const amount = line.kind === 'item' ? joinAmount(displayAmount(line, factor, system)) : '';
+        return line.kind === 'section' ? (
           <li key={line.id} className="pt-4 pb-1 font-serif text-lg font-semibold first:pt-0">
             {line.title}
           </li>
@@ -63,14 +70,14 @@ export function IngredientChecklist({
                   checked.has(line.id) && 'text-muted line-through'
                 )}
               >
-                {formatAmount(line) && <span className="font-semibold">{formatAmount(line)} </span>}
+                {amount && <span className="font-semibold">{amount} </span>}
                 {line.name}
                 {line.note && <span className="text-muted">, {line.note}</span>}
               </span>
             </label>
           </li>
-        )
-      )}
+        );
+      })}
     </ul>
   );
 }

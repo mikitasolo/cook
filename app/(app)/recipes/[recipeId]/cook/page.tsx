@@ -29,6 +29,7 @@ export default async function CookModePage({ params }: Props) {
       title={recipe.title}
       steps={buildCookSteps(recipe.steps)}
       ingredients={recipe.ingredients}
+      servings={recipe.servings}
       canLog={can(access.role, 'log')}
       exitHref={`/recipes/${recipe.id}`}
     />
