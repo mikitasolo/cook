@@ -1,5 +1,6 @@
 import type { Metadata, Route } from 'next';
 import { redirect } from 'next/navigation';
+import { ClearOfflineData } from '@/components/offline/ClearOfflineData';
 import { turnstileKeys } from '@/lib/env';
 import { requestOrigin } from '@/lib/requestOrigin';
 import { safeNextPath } from '@/lib/safeRedirect';
@@ -22,11 +23,15 @@ export default async function SignInPage({
   if (await getCurrentUser()) redirect(next as Route);
 
   return (
-    <SignInForm
-      next={next}
-      linkExpired={params.error === 'Verification'}
-      accountDeleted={params.deleted === '1'}
-      turnstileSiteKey={turnstileKeys()?.siteKey ?? null}
-    />
+    <>
+      {/* Signed out, however it happened: no recipe stays kept for offline (COOK-23). */}
+      <ClearOfflineData />
+      <SignInForm
+        next={next}
+        linkExpired={params.error === 'Verification'}
+        accountDeleted={params.deleted === '1'}
+        turnstileSiteKey={turnstileKeys()?.siteKey ?? null}
+      />
+    </>
   );
 }

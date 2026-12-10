@@ -2,7 +2,19 @@
 
 ## Security headers
 
-`next.config.ts` sets a Content-Security-Policy and the usual hardening headers on every route. A new third-party origin (analytics, error monitoring, an image host) is added there deliberately, only where it's used, with a comment saying why. Today: `https://challenges.cloudflare.com` for scripts and frames (Turnstile). Sentry needs none: the browser reports to our own `/sentry-tunnel`.
+`next.config.ts` sets a Content-Security-Policy and the usual hardening headers on every route. A new third-party origin (analytics, error monitoring, an image host) is added there deliberately, only where it's used, with a comment saying why. Today: `https://challenges.cloudflare.com` for scripts and frames (Turnstile). Sentry needs none: the browser reports to our own `/sentry-tunnel`. `worker-src 'self'` allows only our own service worker; `/sw.js` is served `no-store`, so a fix to its rules reaches every device on its next load.
+
+## Offline recipes
+
+The installed app reads the recipes a person opened while offline (COOK-23). Operator decision: cache only recipes the person opened, and wipe the cache on sign-out.
+
+- **One small hand-written service worker**, `public/sw.js` (plain JavaScript, no build step, no library). It can't import TypeScript, so the names the pages share with it are repeated in `lib/offline/constants.ts`; `test/unit/offlineSw.test.ts` runs the real file in a sandbox (in-memory Cache API, fake fetch) against them. Change a rule there, test it there.
+- **Registered only for a signed-in person on a production build**: `OfflineSync` in the signed-in layout (`app/(app)/layout.tsx`) registers it and tells it who is signed in, then asks it to "remember" each path the person opens. Dev never registers it (cache-first build files would serve stale code).
+- **What it keeps**: a recipe page or its cook mode (`/recipes/<uuid>` and `/recipes/<uuid>/cook`, nothing else, not the edit page), fetched again by the worker with the person's own cookie and kept only on a 200 HTML answer that isn't the not-found page; with its title, the time, and the live page's security headers (so it runs under the same CSP offline). Also the `/offline` page (no one's data; it lists the saved recipes in the browser) and the `/_next/static` files these pages load. Never an API answer, a list, search, the shopping list or the data export. At most 60 recipes, each for 30 days. A page is asked for 2 s after it opens (not one only passed through), and not fetched again within a minute of being kept unless its edit page was opened. Build files: at most 400, never dropping one a kept page names; a cache that fails (a full disk) never fails a request.
+- **Online, the network always answers**; the cache answers a navigation only when the network fails: a saved recipe, else a redirect to `/offline?from=<path>` ("Try again" goes back through `safeNextPath`).
+- **Wiped** (every `cook-*` cache, and the worker unregistered; caches deleted even when the worker can't be reached): on sign-out (`AccountMenu`, before the action; restarted if the sign-out fails), on `/sign-in` (`ClearOfflineData`: account deletion, an ended session and a sign-out from elsewhere all land there), whenever the sign-in page itself loads through the worker (not a redirect away from it, so a signed-in person opening `/sign-in` keeps their copies) or a remember lands there, and when a different person signs in (the worker keeps a SHA-256 of the user id, never the id). Cache writes run one at a time in the worker, so a wipe can't be overtaken by a save still in flight.
+- **Dropped**: a saved recipe that answers 403/404/410 or the not-found page the next time it's opened online (deleted, or no longer shared).
+- **Bump the cache names** (`cook-*-v1`) when the stored shape changes; activating a new worker deletes the old ones.
 
 ## Rate limits
 

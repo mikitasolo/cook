@@ -8,6 +8,7 @@ import { Menu } from '@/components/ui/Menu';
 import { useLocale, useT } from '@/lib/i18n/client';
 import { LOCALES, LOCALE_NAMES } from '@/lib/i18n/config';
 import { initials } from '@/lib/initials';
+import { clearOfflineData, resumeOffline } from '@/lib/offline/client';
 import { useTheme } from './useTheme';
 
 /**
@@ -83,7 +84,19 @@ export function AccountMenu({ name }: { name: string }) {
           kind: 'item',
           label: t('shell.signOut'),
           icon: LogOut,
-          onSelect: () => startTransition(() => signOutAction()),
+          // Recipes kept for offline go before the session does (COOK-23);
+          // /sign-in wipes again, for a save still in flight.
+          onSelect: () =>
+            startTransition(async () => {
+              await clearOfflineData();
+              try {
+                await signOutAction();
+              } catch (error) {
+                // Still signed in (offline, say): keep saving what they open.
+                void resumeOffline();
+                throw error;
+              }
+            }),
         },
       ]}
     />

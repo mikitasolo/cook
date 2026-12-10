@@ -10,6 +10,7 @@ const SCREENS = [
   ['sign-in, link expired', '/sign-in?error=Verification'],
   ['sign-in, account deleted', '/sign-in?deleted=1'],
   ['UI kit', '/dev/ui'],
+  ['offline page', '/offline'],
 ] as const;
 
 for (const theme of ['light', 'dark'] as const) {

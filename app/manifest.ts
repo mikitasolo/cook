@@ -1,9 +1,9 @@
 import type { MetadataRoute } from 'next';
 
 // The web app manifest, served at /manifest.webmanifest. It makes Cook
-// installable (home screen, standalone window) and nothing more: there is no
-// service worker, so nothing is cached offline and no cookbook data is ever
-// stored on the device by the app. Colours are the light tokens (--paper in
+// installable (home screen, standalone window). Offline reading of the recipes
+// a person opened is the service worker's job (public/sw.js, COOK-23), wiped on
+// sign-out. Colours are the light tokens (--paper in
 // app/globals.css); the dark theme colour is set per scheme in the layout's
 // viewport.
 export default function manifest(): MetadataRoute.Manifest {

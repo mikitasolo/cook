@@ -23,7 +23,7 @@ A private cookbook for your family: save recipes with their ingredients, steps a
 - Meal plan: put recipes on the days of a week (your own plan, private to you), mark a planned day cooked in one tap, and send the week's ingredients to the shopping list
 - Light, dark or system theme
 - English or Russian interface (switch in the account menu; defaults to the browser's language)
-- Installable: add Cook to a phone's home screen or install it on desktop; it opens in its own window with the Cook icon. There is no service worker, so cookbooks are never stored offline and private data stays on the server
+- Installable: add Cook to a phone's home screen or install it on desktop; it opens in its own window with the Cook icon. Recipes you open are kept on that device to read offline (up to 60, for 30 days; never lists, search or anything you didn't open), with an offline page listing them; signing out or deleting your account wipes them (a small hand-written service worker, `public/sw.js`, registered only for a signed-in person)
 - Abuse protection: rate limits on sign-in links, photo uploads, invite links, recipe imports and data exports; a Cloudflare Turnstile bot check on sign-in
 - Error monitoring with Sentry (server and browser), scrubbed of emails, cookies, request data and invite tokens before anything is sent
 

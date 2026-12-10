@@ -19,9 +19,11 @@ const isDev = process.env.NODE_ENV !== 'production';
 // connect-src 'self' already allows, and the server forwards them to Sentry.
 //
 // The web app manifest (app/manifest.ts) is same-origin, so default-src 'self'
-// already covers manifest-src; the app registers no service worker, so
-// worker-src needs no entry either. A future service worker must never cache
-// authenticated pages or API responses (cookbooks are private).
+// already covers manifest-src. The service worker (public/sw.js, offline
+// recipes, COOK-23) is same-origin too: worker-src 'self' says so explicitly
+// and allows nothing else. It keeps only the recipe pages a signed-in person
+// opened, never an API answer, and is wiped on sign-out
+// (docs/agents/backend.md, "Offline recipes").
 const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
 const csp = [
   "default-src 'self'",
@@ -30,6 +32,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
+  "worker-src 'self'",
   `connect-src 'self'${isDev ? ' ws:' : ''}`,
   "frame-ancestors 'none'",
   "object-src 'none'",
@@ -72,7 +75,18 @@ const nextConfig: NextConfig = {
   // one variable turns on both halves.
   env: sentryBrowserEnv(process.env),
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      // The service worker is never served from the HTTP cache, so a fix to its
+      // rules reaches every device on its next load.
+      {
+        source: '/sw.js',
+        headers: [
+          { key: 'Content-Type', value: 'application/javascript; charset=utf-8' },
+          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+        ],
+      },
+    ];
   },
 };
 
