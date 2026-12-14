@@ -131,6 +131,12 @@ describe('collectDigest', () => {
     const { owner, viewer, cookbookId } = await seedFamily();
     const newcomer = await seedUser('Nina New');
     await addMember(cookbookId, newcomer, 'viewer');
+    // regression: the join took the database's real clock while NOW is pinned,
+    // so from 13 Dec 2026 on it fell after the window and the test failed (COOK-50).
+    await testDb()
+      .update(cookbookMembers)
+      .set({ createdAt: ago(2 * DAY) })
+      .where(eq(cookbookMembers.userId, newcomer));
     const soup = await addRecipe(cookbookId, owner, 'Borscht', ago(DAY));
     await logCook(soup, newcomer, ago(HOUR));
     const digest = await collectDigest(testDb(), viewer, ago(7 * DAY), NOW);
