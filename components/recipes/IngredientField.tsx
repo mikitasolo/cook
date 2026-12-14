@@ -2,22 +2,12 @@
 
 import { useId, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { Input } from '@/components/ui/Input';
-import { parseIngredientLine } from '@/lib/recipes/parseIngredients';
+import { composeIngredient, editIngredientLine } from '@/lib/recipes/ingredientLine';
 import type { IngredientLine } from '@/lib/recipes/types';
 import { useT } from '@/lib/i18n/client';
 
 type Item = Extract<IngredientLine, { kind: 'item' }>;
 type Parts = Pick<Item, 'quantity' | 'unit' | 'name' | 'note'>;
-
-/** An ingredient written out the way a person would type it: "2 tbsp sugar, sifted". */
-export function composeIngredient(line: Parts): string {
-  const head = [line.quantity, line.unit, line.name]
-    .map((part) => part?.trim())
-    .filter(Boolean)
-    .join(' ');
-  const note = line.note?.trim();
-  return note ? `${head}, ${note}` : head;
-}
 
 /** How Cook understood a line, for the quiet read-out: "250 g · творог · sifted". */
 export function describeIngredient(line: Parts): string {
@@ -84,13 +74,7 @@ export function IngredientField({
         value={text}
         onChange={(e) => {
           setText(e.target.value);
-          const parsed = parseIngredientLine(e.target.value);
-          onChange({
-            quantity: parsed.quantity ?? '',
-            unit: parsed.unit ?? '',
-            name: parsed.name,
-            note: parsed.note ?? '',
-          });
+          onChange(editIngredientLine(e.target.value, line));
         }}
         onKeyDown={onKeyDown}
         onPaste={onPaste}

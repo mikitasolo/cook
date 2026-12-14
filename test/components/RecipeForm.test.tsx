@@ -112,6 +112,22 @@ describe('RecipeForm', () => {
       expect(screen.getByRole('textbox', { name: 'Ingredient 1' })).toBeInTheDocument();
     });
 
+    // regression: editing a line whose name holds a comma re-parsed it into name "salt" + note "pepper"
+    it('keeps a name with a comma whole when a note is typed after it', async () => {
+      const { onSave, user } = setup({
+        ...EMPTY_DRAFT,
+        ingredients: [
+          { kind: 'item', id: 'a', quantity: null, unit: null, name: 'salt, pepper', note: null },
+        ],
+      });
+      const field = screen.getByRole('textbox', { name: 'Ingredient 1' });
+      expect(field).toHaveValue('salt, pepper');
+      await user.type(field, ', fresh');
+      expect(await savedIngredients(user, onSave)).toMatchObject([
+        { name: 'salt, pepper', note: 'fresh' },
+      ]);
+    });
+
     it('edits parts from the row menu and comes back without losing text', async () => {
       const { onSave, user } = setup({
         ...EMPTY_DRAFT,
