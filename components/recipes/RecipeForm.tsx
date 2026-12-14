@@ -281,7 +281,8 @@ export function RecipeForm({
             rows={2}
           />
         </Field>
-        <div className="grid grid-cols-3 gap-3">
+        {/* Subgrid rows: a label that wraps (Russian at 390) pushes all three inputs down together. */}
+        <div className="grid grid-cols-3 gap-x-3 [&>div]:row-span-3 [&>div]:grid [&>div]:grid-rows-subgrid">
           <Field label={t('form.servings')} error={errors.servings}>
             <Input
               value={draft.servings}
