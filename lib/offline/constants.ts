@@ -17,3 +17,9 @@ export const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 /** A recipe page, or its cook mode: the only pages ever kept for offline. */
 export const RECIPE_PATH =
   /^\/recipes\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/cook)?$/;
+/**
+ * Set on the worker's own background fetch of a recipe page (the copy it
+ * keeps), so the server can tell it from the person opening the page: that
+ * fetch isn't someone reading, so it never marks the cookbook seen.
+ */
+export const BACKGROUND_SAVE_HEADER = 'x-cook-offline-save';

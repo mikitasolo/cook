@@ -4,18 +4,21 @@ import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '@/db/client';
 import { cookbookMembers, cookbooks, cookbookVisits, cookLogs, recipes } from '@/db/schema';
 import { canReadCookbookSql } from '@/lib/access';
+import { isPersonReading } from '@/lib/activity/reading';
 
 /*
  * The unread dot on the home shelf: a cookbook has news for someone when
  * another person added a recipe, logged a cook or joined since they last
- * opened its page. The same events as the activity feed (lib/activity/data.ts),
- * derived from the rows themselves; your own never count. Only cookbooks the
+ * opened its page or one of its recipes. The same events as the activity
+ * feed (lib/activity/data.ts), derived from the rows themselves; your own
+ * never count. Only cookbooks the
  * caller can open are ever read, decided in the query (`canReadCookbookSql`).
  */
 
 /**
- * Records that `userId` opened the cookbook page now. Access is decided again
- * in the write itself, so someone who can't open the cookbook leaves no row.
+ * Records that `userId` opened the cookbook (its page, or one of its
+ * recipes) now. Access is decided again in the write itself, so someone who
+ * can't open the cookbook leaves no row.
  * The time only moves forward, whichever of two overlapping requests lands
  * last. Call it before reading what the page shows, so what is written while
  * those reads run still counts as new next time. (Rows take their time from
@@ -39,6 +42,22 @@ export async function markCookbookSeen(db: Db, userId: string, cookbookId: strin
       target: [cookbookVisits.cookbookId, cookbookVisits.userId],
       set: { seenAt: sql`greatest(${cookbookVisits.seenAt}, excluded.seen_at)` },
     });
+}
+
+/**
+ * `markCookbookSeen` for the pages that count as opening the cookbook (its
+ * own page, one of its recipes), when the request is the person opening it
+ * (`isPersonReading`): the offline worker's background copy or a browser
+ * prefetch isn't anyone reading, so it leaves the dot.
+ */
+export async function markCookbookSeenOnRead(
+  db: Db,
+  userId: string,
+  cookbookId: string,
+  requestHeaders: Headers
+): Promise<void> {
+  if (!isPersonReading(requestHeaders)) return;
+  await markCookbookSeen(db, userId, cookbookId);
 }
 
 /**

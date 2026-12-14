@@ -3,6 +3,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { CookbookCard } from '@/components/cookbooks/CookbookCard';
 import { NewCookbookButton } from '@/components/cookbooks/NewCookbookButton';
+import { RefreshWhenRestored } from '@/components/shell/RefreshWhenRestored';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { getDb } from '@/db/client';
 import { unreadCookbookIds } from '@/lib/activity/unread';
@@ -112,6 +113,8 @@ export default async function HomePage() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+      {/* Back to this page shows the router's kept copy: re-ask for the unread dots. */}
+      <RefreshWhenRestored renderId={crypto.randomUUID()} />
       <h1 className="text-3xl sm:text-4xl">{t('home.greeting', { name: firstName })}</h1>
       <p className="mt-2 text-lg text-muted">{t('home.prompt')}</p>
 

@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isPersonReading } from '@/lib/activity/reading';
 import {
+  BACKGROUND_SAVE_HEADER,
   CACHE_PREFIX,
   MAX_AGE_MS,
   RECIPE_PATH,
@@ -159,6 +161,16 @@ describe('remember: only the recipes the person opened', () => {
       `${ORIGIN}/_next/static/chunks/app.js`,
       `${ORIGIN}/_next/static/css/app.css`,
     ]);
+  });
+
+  // regression: COOK-48. Opening a recipe marks its cookbook seen (the unread
+  // dot); the worker's background copy must say it isn't the person reading.
+  it('marks its background fetch as its own, so the page is not counted as a visit', async () => {
+    await rememberRecipe();
+    const [, init] = sw.fetch.mock.calls.find(([url]) => url === ORIGIN + RECIPE)!;
+    const headers = new Headers(init?.headers);
+    expect(headers.get(BACKGROUND_SAVE_HEADER)).toBe('1');
+    expect(isPersonReading(headers)).toBe(false);
   });
 
   it('does not fetch a recipe kept less than a minute ago, unless its edit page was opened', async () => {
@@ -495,7 +507,13 @@ describe('navigations', () => {
 describe('the pages read what the worker wrote', () => {
   it('sw.js repeats lib/offline/constants.ts exactly', () => {
     expect(SOURCE).toContain(`/${RECIPE_PATH.source}/`);
-    for (const name of [CACHE_PREFIX, RECIPES_CACHE, SAVED_AT_HEADER, TITLE_HEADER]) {
+    for (const name of [
+      CACHE_PREFIX,
+      RECIPES_CACHE,
+      SAVED_AT_HEADER,
+      TITLE_HEADER,
+      BACKGROUND_SAVE_HEADER,
+    ]) {
       expect(SOURCE).toContain(`'${name}'`);
     }
     expect(SOURCE).toContain(`const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;`);

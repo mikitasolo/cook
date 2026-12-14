@@ -1,6 +1,7 @@
 import { ChevronLeft, CookingPot, ExternalLink } from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { CookLogButton } from '@/components/cookLog/CookLogButton';
 import { CookLogSection } from '@/components/cookLog/CookLogSection';
@@ -16,6 +17,7 @@ import { buttonClassName } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { getDb } from '@/db/client';
 import { can } from '@/lib/access';
+import { markCookbookSeenOnRead } from '@/lib/activity/unread';
 import { todayIn } from '@/lib/calendarDate';
 import { copyTargets } from '@/lib/cookbooks';
 import { cookStats, listCookLog, NO_STATS } from '@/lib/cookLog/data';
@@ -43,12 +45,20 @@ export default async function RecipePage({ params }: Props) {
   const found = await getRecipeForUser(db, user.id, recipeId);
   if (!found) notFound();
   const { recipe, access } = found;
+  const requestHeaders = await headers();
   const [log, stats, photos, copyTo, marks] = await Promise.all([
     listCookLog(db, recipe.id, user.id),
     cookStats(db, [recipe.id]).then((all) => all.get(recipe.id) ?? NO_STATS),
     recipePhotos(db, recipe.id),
     copyTargets(db, user.id, recipe.cookbookId),
     marksOn(db, user.id, recipe.id),
+    // Opening a recipe counts as opening its cookbook (the home shelf's
+    // unread dot). Alongside the reads, not before them, so the page waits
+    // for no extra query: a cook logged on this recipe in the milliseconds
+    // between the log read and this write goes unflagged, accepted like
+    // markCookbookSeen's own window. Bookkeeping only: a failed write never
+    // fails the page.
+    markCookbookSeenOnRead(db, user.id, recipe.cookbookId, requestHeaders).catch(() => {}),
   ]);
   const currentYear = Number(todayIn('UTC').slice(0, 4));
 
