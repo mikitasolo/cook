@@ -1,9 +1,11 @@
 import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { cookbookMembers, cookbooks, cookbookVisits, cookLogs, recipes, users } from '@/db/schema';
-import { markCookbookSeen, unreadCookbookIds } from '@/lib/activity/unread';
+import { markCookbookSeen, markCookbookSeenOnRead, unreadCookbookIds } from '@/lib/activity/unread';
 import { deleteCookbook } from '@/lib/cookbooks';
 import { removeMember } from '@/lib/members';
+import { BACKGROUND_SAVE_HEADER } from '@/lib/offline/constants';
+import { getRecipeForUser } from '@/lib/recipes/data';
 import { setupTestDb, testDb } from '../db';
 import { addMember, seedCookbook, seedFamily, seedUser } from './seed';
 
@@ -224,5 +226,70 @@ describe('markCookbookSeen', () => {
     expect(await visitOf(family.cookbookId, family.viewer)).toBeUndefined();
     await deleteCookbook(testDb(), family.cookbookId);
     expect(await testDb().select().from(cookbookVisits)).toEqual([]);
+  });
+});
+
+describe('opening a recipe (markCookbookSeenOnRead, as the recipe page calls it)', () => {
+  const reading = new Headers({ accept: 'text/html' });
+
+  /** What the recipe page does: open the recipe for `userId`, then mark its cookbook seen. */
+  async function openRecipe(userId: string, recipeId: string, headers = reading) {
+    const found = await getRecipeForUser(testDb(), userId, recipeId);
+    if (!found) return false;
+    await markCookbookSeenOnRead(testDb(), userId, found.recipe.cookbookId, headers);
+    return true;
+  }
+
+  /** Everyone has been in for an hour; a recipe by a gone account arrived five minutes ago. */
+  async function newsFiveMinutesAgo() {
+    const family = await seedFamily();
+    await testDb()
+      .update(cookbooks)
+      .set({ createdAt: later(-60) });
+    await testDb()
+      .update(cookbookMembers)
+      .set({ createdAt: later(-60) });
+    const recipeId = await addRecipe(family.cookbookId, null, -5);
+    return { family, recipeId };
+  }
+
+  // regression: COOK-48. Only the cookbook page cleared the dot, so reading
+  // the news through one of its recipes (search, the shelf, a link) left it.
+  it.each(['owner', 'editor', 'viewer'] as const)('clears the %s dot', async (who) => {
+    const { family, recipeId } = await newsFiveMinutesAgo();
+    await seenAt(family.cookbookId, family[who], -10);
+    expect(await unread(family[who], family.cookbookId)).toBe(true);
+    expect(await openRecipe(family[who], recipeId)).toBe(true);
+    expect(await unread(family[who], family.cookbookId)).toBe(false);
+  });
+
+  it('writes nothing for a stranger, even straight past the recipe check', async () => {
+    const { family, recipeId } = await newsFiveMinutesAgo();
+    expect(await openRecipe(family.stranger, recipeId)).toBe(false);
+    await markCookbookSeenOnRead(testDb(), family.stranger, family.cookbookId, reading);
+    await markCookbookSeenOnRead(testDb(), family.owner, 'missing', reading);
+    expect(await testDb().select().from(cookbookVisits)).toEqual([]);
+  });
+
+  it('never moves the time back', async () => {
+    const { family, recipeId } = await newsFiveMinutesAgo();
+    await seenAt(family.cookbookId, family.viewer, 30);
+    await openRecipe(family.viewer, recipeId);
+    const row = await visitOf(family.cookbookId, family.viewer);
+    expect(row.seenAt.getTime()).toBeGreaterThan(later(29).getTime());
+  });
+
+  // regression: COOK-48. The offline worker re-fetches each opened recipe in
+  // the background to keep it; that copy isn't the person reading the news.
+  it.each([
+    ['the offline worker', { [BACKGROUND_SAVE_HEADER]: '1' }],
+    ['a browser prefetch', { 'sec-purpose': 'prefetch' }],
+  ])('leaves the dot for %s', async (_, headers) => {
+    const { family, recipeId } = await newsFiveMinutesAgo();
+    await seenAt(family.cookbookId, family.viewer, -10);
+    expect(await openRecipe(family.viewer, recipeId, new Headers(headers))).toBe(true);
+    expect(await unread(family.viewer, family.cookbookId)).toBe(true);
+    const row = await visitOf(family.cookbookId, family.viewer);
+    expect(row.seenAt.getTime()).toBeLessThan(later(-9).getTime());
   });
 });

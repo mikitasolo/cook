@@ -33,6 +33,7 @@ const META_CACHE = 'cook-meta-v1';
 const CURRENT_CACHES = [RECIPES_CACHE, STATIC_CACHE, META_CACHE];
 const SAVED_AT_HEADER = 'x-cook-saved-at';
 const TITLE_HEADER = 'x-cook-title';
+const BACKGROUND_SAVE_HEADER = 'x-cook-offline-save';
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_RECIPES = 60;
 const MAX_STATIC = 400;
@@ -213,7 +214,9 @@ async function remember(path) {
   try {
     response = await fetch(keyFor(path), {
       credentials: 'same-origin',
-      headers: { accept: 'text/html' },
+      // Marked as the worker's, not the person's: it never counts as opening
+      // the cookbook (its unread dot).
+      headers: { accept: 'text/html', [BACKGROUND_SAVE_HEADER]: '1' },
     });
   } catch {
     return;

@@ -1,6 +1,7 @@
 import { CookingPot, Plus, Users } from 'lucide-react';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { ActivityFeed } from '@/components/cookbooks/ActivityFeed';
 import { CookbookActions } from '@/components/cookbooks/CookbookActions';
@@ -14,7 +15,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { getDb } from '@/db/client';
 import { can, getCookbookAccess } from '@/lib/access';
 import { getCookbookActivity } from '@/lib/activity/data';
-import { markCookbookSeen } from '@/lib/activity/unread';
+import { markCookbookSeenOnRead } from '@/lib/activity/unread';
 import { todayIn } from '@/lib/calendarDate';
 import { cookbookTags, listRecipes, parseSort } from '@/lib/recipes/data';
 import { parseMarkKind } from '@/lib/recipes/marks';
@@ -49,7 +50,7 @@ export default async function CookbookPage({ params, searchParams }: Props) {
   const mark = parseMarkKind(query.mark);
   // Before the reads below, so anything written while they run still counts
   // as new next time (the home shelf's unread dot).
-  await markCookbookSeen(db, user.id, cookbook.id);
+  await markCookbookSeenOnRead(db, user.id, cookbook.id, await headers());
   const [recipes, tags, activity] = await Promise.all([
     listRecipes(db, cookbook.id, { tag, sort, mark: mark && { userId: user.id, kind: mark } }),
     cookbookTags(db, cookbook.id),
